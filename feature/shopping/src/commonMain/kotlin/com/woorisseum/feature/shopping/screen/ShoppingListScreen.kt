@@ -9,6 +9,9 @@ import com.woorisseum.core.designsystem.component.WoorisseumTextButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextField
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -125,9 +128,7 @@ fun ShoppingListScreen(
             }
             item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
             item(key = "presence") {
-                if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared)
-                    Text(stringResource(Res.string.shopping_shared_presence_unavailable), style = MaterialTheme.typography.bodySmall)
-                else ShoppingPresenceHeader(state.presence)
+                ShoppingPresenceHeader(state.presence)
             }
             item(key = "finish") {
                 WoorisseumSecondaryButton(onClick = {
@@ -203,24 +204,25 @@ private fun ShoppingItemRow(item: ShoppingItem, presence: ShoppingPresenceUiStat
                 onCheckedChange = { onBeforeAction(); onReveal(null); onIntent(ShoppingListUiIntent.SetPurchased(item.id, it)) },
                 modifier = Modifier.semantics { contentDescription = checkLabel })
             val editLabel = stringResource(Res.string.shopping_edit_item, item.name)
-            Column(Modifier.weight(1f).background(if (recent != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
-                else Color.Transparent).clickable(enabled = enabled, role = Role.Button, onClickLabel = editLabel,
-                onClick = { onBeforeAction(); if (revealed) onReveal(null) else { onReveal(null); onIntent(ShoppingListUiIntent.OpenEditor(item.id)) } }).heightIn(min = 48.dp).padding(vertical = 12.dp),
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (recent != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+                else Color.Transparent).clickable(interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = MaterialTheme.colorScheme.primary), enabled = enabled, role = Role.Button, onClickLabel = editLabel,
+                onClick = { onBeforeAction(); if (revealed) onReveal(null) else { onReveal(null); onIntent(ShoppingListUiIntent.OpenEditor(item.id)) } }).padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(item.name, Modifier.weight(1f), textDecoration = if (item.purchased) TextDecoration.LineThrough else null,
                         color = if (item.purchased) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
-                    item.quantity?.let { Text(it, Modifier.widthIn(max = 120.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    editing.firstOrNull()?.let { user ->
+                        ShoppingEditorBubble(user, Modifier.widthIn(max = 120.dp), compact = true)
+                    }
                 }
+                item.quantity?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 item.category?.let { Text(shoppingCategoryLabel(it, categories),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
                 item.memo?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-                when {
-                    editing.isNotEmpty() -> Text(stringResource(Res.string.shopping_editing, editing.joinToString(", ") { it.displayName }),
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                    recent != null -> Text(stringResource(Res.string.shopping_recent_change, recent.displayName),
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
-                }
+                if (editing.isEmpty() && recent != null) Text(stringResource(Res.string.shopping_recent_change, recent.displayName),
+                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -235,6 +237,9 @@ internal fun ShoppingPresenceHeader(presence: ShoppingPresenceUiState) {
                 Text(stringResource(Res.string.shopping_shared_presence_unavailable), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            ShoppingPresenceUiState.Connecting -> Text(stringResource(Res.string.shopping_presence_connecting), style = MaterialTheme.typography.bodySmall)
+            ShoppingPresenceUiState.Reconnecting -> Text(stringResource(Res.string.shopping_presence_reconnecting), style = MaterialTheme.typography.bodySmall)
+            ShoppingPresenceUiState.Unavailable -> Text(stringResource(Res.string.shopping_presence_failed), style = MaterialTheme.typography.bodySmall)
             is ShoppingPresenceUiState.Connected -> Text(
                 if (presence.viewers.isEmpty()) stringResource(Res.string.shopping_no_viewers)
                 else stringResource(Res.string.shopping_viewers, presence.viewers.joinToString(", ") { it.displayName }),

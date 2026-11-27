@@ -19,6 +19,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import com.woorisseum.core.domain.shopping.ShoppingEditingField
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
@@ -92,24 +94,39 @@ fun ShoppingItemEditorSheet(
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (purchased) Text(stringResource(Res.string.shopping_editor_purchased),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (editingUsers.isNotEmpty()) Text(
-                    stringResource(Res.string.shopping_editing, editingUsers.joinToString(", ") { it.displayName }),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                WoorisseumTextField(value = state.nameInput, onValueChange = { onIntent(ShoppingListUiIntent.EditName(it)) },
-                    label = { Text(stringResource(Res.string.shopping_quick_name)) }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, enabled = !isSaving && !readOnly, isError = state.nameError != null,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
-                    supportingText = state.nameError?.let { error -> { Text(shoppingNameErrorText(error)) } })
+                ShoppingPresenceField(editingUsers, ShoppingEditingField.Name) {
+                    WoorisseumTextField(value = state.nameInput, onValueChange = { onIntent(ShoppingListUiIntent.EditName(it)) },
+                        label = { Text(stringResource(Res.string.shopping_quick_name)) }, modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Name, it.isFocused))
+                        },
+                        singleLine = true, enabled = !isSaving && !readOnly, isError = state.nameError != null,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
+                        supportingText = state.nameError?.let { error -> { Text(shoppingNameErrorText(error)) } })
+                }
                 Text(stringResource(Res.string.shopping_category_optional), style = MaterialTheme.typography.labelLarge)
-                ShoppingCategorySelector(state.category, categories = categories, onBeforeOpen = hideKeyboard) { onIntent(ShoppingListUiIntent.EditCategory(it)) }
-                WoorisseumTextField(value = state.quantityInput, onValueChange = { onIntent(ShoppingListUiIntent.EditQuantity(it)) },
-                    label = { Text(stringResource(Res.string.shopping_quantity)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isSaving && !readOnly,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
-                    supportingText = { Text(stringResource(Res.string.shopping_quantity_hint)) })
-                WoorisseumTextField(value = state.memoInput, onValueChange = { onIntent(ShoppingListUiIntent.EditMemo(it)) },
-                    label = { Text(stringResource(Res.string.shopping_memo)) }, modifier = Modifier.fillMaxWidth(), enabled = !isSaving && !readOnly, minLines = 2, maxLines = 5)
+                ShoppingPresenceField(editingUsers, ShoppingEditingField.Category) {
+                    ShoppingCategorySelector(state.category, categories = categories, onBeforeOpen = hideKeyboard,
+                        enabled = !isSaving && !readOnly,
+                        onOpenChanged = { onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Category, it)) }) {
+                        onIntent(ShoppingListUiIntent.EditCategory(it))
+                    }
+                }
+                ShoppingPresenceField(editingUsers, ShoppingEditingField.Quantity) {
+                    WoorisseumTextField(value = state.quantityInput, onValueChange = { onIntent(ShoppingListUiIntent.EditQuantity(it)) },
+                        label = { Text(stringResource(Res.string.shopping_quantity)) }, modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Quantity, it.isFocused))
+                        }, singleLine = true, enabled = !isSaving && !readOnly,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
+                        supportingText = { Text(stringResource(Res.string.shopping_quantity_hint)) })
+                }
+                ShoppingPresenceField(editingUsers, ShoppingEditingField.Memo) {
+                    WoorisseumTextField(value = state.memoInput, onValueChange = { onIntent(ShoppingListUiIntent.EditMemo(it)) },
+                        label = { Text(stringResource(Res.string.shopping_memo)) }, modifier = Modifier.fillMaxWidth().onFocusChanged {
+                            onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Memo, it.isFocused))
+                        }, enabled = !isSaving && !readOnly, minLines = 2, maxLines = 5)
+                }
                 Text(stringResource(if (shared) Res.string.shopping_shared_notice else Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 operationError?.let { error ->

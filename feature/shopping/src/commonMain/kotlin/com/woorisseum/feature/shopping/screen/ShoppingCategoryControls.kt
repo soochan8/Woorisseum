@@ -18,19 +18,19 @@ import org.jetbrains.compose.resources.stringResource
 
 /** 빠른 추가와 수정 시트에서 같은 선택지를 사용한다. null로 분류를 해제할 수 있다. */
 @Composable
-internal fun ShoppingCategorySelector(value: ShoppingCategory?, categories: List<ShoppingCategoryDefinition> = emptyList(), onBeforeOpen: () -> Unit = {}, onSelect: (ShoppingCategory?) -> Unit) {
+internal fun ShoppingCategorySelector(value: ShoppingCategory?, categories: List<ShoppingCategoryDefinition> = emptyList(), onBeforeOpen: () -> Unit = {}, enabled: Boolean = true, onOpenChanged: (Boolean) -> Unit = {}, onSelect: (ShoppingCategory?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        WoorisseumSecondaryButton(onClick = { onBeforeOpen(); expanded = true }, enabled = categories.isNotEmpty()) {
+        WoorisseumSecondaryButton(onClick = { onBeforeOpen(); expanded = true; onOpenChanged(true) }, enabled = enabled && categories.isNotEmpty()) {
             Text(stringResource(Res.string.shopping_category_selection, shoppingCategoryLabel(value, categories)))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false; onOpenChanged(false) }) {
             DropdownMenuItem(text = { Text(shoppingCategoryLabel(null)) },
-                onClick = { expanded = false; onSelect(null) })
+                onClick = { expanded = false; onOpenChanged(false); onSelect(null) })
             categories.forEach { definition ->
                 val category = definition.category
                 DropdownMenuItem(text = { Text(shoppingCategoryLabel(category, categories)) },
-                    onClick = { expanded = false; onSelect(category) })
+                    onClick = { expanded = false; onOpenChanged(false); onSelect(category) })
             }
         }
     }

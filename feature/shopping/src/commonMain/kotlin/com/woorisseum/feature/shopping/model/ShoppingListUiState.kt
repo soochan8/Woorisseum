@@ -49,6 +49,7 @@ data class ShoppingListUiState(
 data class ShoppingItemEditorUiState(
     val original: ShoppingItem,
     val nameInput: String = original.name,
+    val focusedField: com.woorisseum.core.domain.shopping.ShoppingEditingField? = null,
     val quantityInput: String = original.quantity.orEmpty(),
     val memoInput: String = original.memo.orEmpty(),
     val nameError: ShoppingNameError? = null,
@@ -101,6 +102,7 @@ sealed interface ShoppingListUiIntent {
     data class SetPurchased(val itemId: String, val purchased: Boolean) : ShoppingListUiIntent
     data object TogglePurchasedSection : ShoppingListUiIntent
     data class OpenEditor(val itemId: String) : ShoppingListUiIntent
+    data class EditorFocusChanged(val itemId: String, val field: com.woorisseum.core.domain.shopping.ShoppingEditingField, val focused: Boolean) : ShoppingListUiIntent
     data class EditName(val value: String) : ShoppingListUiIntent
     data class EditQuantity(val value: String) : ShoppingListUiIntent
     data class EditMemo(val value: String) : ShoppingListUiIntent

@@ -84,7 +84,7 @@
     <string name="shopping_reload_editor">입력을 버리고 최신 내용으로 다시 열기</string>
     <string name="shopping_shared_notice">두 사람이 함께 쓰는 목록이에요. 연결되면 상대방의 변경이 자동으로 반영돼요.</string>
     <string name="shopping_scope_notice">현재 사용 범위의 목록을 표시하고 있어요. 기존 개인 목록은 이 기기에 그대로 보관돼요.</string>
-    <string name="shopping_shared_presence_unavailable">실시간 접속·편집자 표시는 준비 중이에요.</string>
+    <string name="shopping_shared_presence_unavailable">함께 연결하면 상대방의 접속·편집 위치를 확인할 수 있어요.</string>
     <string name="shopping_input_limit">이름을 입력하고 각 입력을 100자 이내로 확인해 주세요. 수량·메모는 비워도 돼요.</string>
     <string name="shopping_network_error">인터넷 연결을 확인한 뒤 다시 불러와 주세요. 다른 저장소로 자동 전환하지 않아요.</string>
     <string name="shopping_auth_error">사용자 인증을 확인하지 못했어요. 다시 불러와 주세요.</string>
@@ -103,4 +103,17 @@
     <string name="shopping_live">실시간 연결됨</string>
     <string name="shopping_connecting">공동 목록에 연결 중이에요</string>
     <string name="shopping_reconnecting">연결을 다시 시도하고 있어요. 연결되면 최신 목록을 불러와요.</string>
+    <string name="shopping_presence_person">%1$s %2$s</string>
+    <string name="shopping_presence_connecting">함께 보는 사람을 확인하고 있어요.</string>
+    <string name="shopping_presence_reconnecting">접속 표시를 다시 연결하고 있어요.</string>
+    <string name="shopping_presence_failed">지금은 접속·편집 위치를 확인할 수 없어요.</string>
+    <string name="shopping_emoji_cat">🐱</string>
+    <string name="shopping_emoji_dog">🐶</string>
+    <string name="shopping_emoji_rabbit">🐰</string>
+    <string name="shopping_emoji_bear">🐻</string>
+    <string name="shopping_emoji_fox">🦊</string>
+    <string name="shopping_emoji_panda">🐼</string>
+    <string name="shopping_emoji_frog">🐸</string>
+    <string name="shopping_emoji_penguin">🐧</string>
+    <string name="shopping_presence_editing_description">%1$s님이 여기에서 편집 중이에요.</string>
 </resources>

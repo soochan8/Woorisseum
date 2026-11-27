@@ -10,13 +10,15 @@ import com.woorisseum.core.domain.shopping.*
 import com.woorisseum.feature.shopping.model.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** 목록의 원본은 Repository가 소유하고 ViewModel은 입력·관찰·저장 결과만 관리한다. */
-class ShoppingListViewModel(private val repository: ShoppingRepository) : ViewModel() {
+class ShoppingListViewModel(private val repository: ShoppingRepository, private val presenceRepository: ShoppingPresenceRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(ShoppingListUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
     private val visibleScreens = mutableSetOf<String>()
@@ -25,16 +27,37 @@ class ShoppingListViewModel(private val repository: ShoppingRepository) : ViewMo
     private var pendingCompletion: ((ShoppingListUiState) -> ShoppingListUiState)? = null
     private var pendingMove: ShoppingListUiIntent.MoveCategory? = null
 
+    private val visible = MutableStateFlow(false)
+
+    init { observePresence() }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observePresence() {
+        val target = _uiState.map { state -> state.editor?.let { ShoppingEditingTarget(it.original.id, it.focusedField) } }
+            .distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        viewModelScope.launch {
+            combine(visible, _uiState.map { it.scope }.distinctUntilChanged()) { shown, scope ->
+                if (shown) scope as? ShoppingScope.Shared else null
+            }.distinctUntilChanged().flatMapLatest { scope ->
+                if (scope == null) flowOf(ShoppingPresenceUiState.NotConnected)
+                else presenceRepository.observe(scope, target).map { it.toUi() }
+            }.collect { presence -> _uiState.update { it.copy(presence = presence) } }
+        }
+    }
+
     fun onIntent(intent: ShoppingListUiIntent) {
         when (intent) {
             is ShoppingListUiIntent.ScreenVisible -> {
                 visibleScreens.add(intent.lease)
+                visible.value = true
                 if (defaults != null && !_uiState.value.isSaving && observation?.isActive != true) observe()
                 return
             }
             is ShoppingListUiIntent.ScreenHidden -> {
                 visibleScreens.remove(intent.lease)
                 if (visibleScreens.isEmpty()) {
+                    visible.value = false
+                    _uiState.update { it.copy(editor = it.editor?.copy(focusedField = null)) }
                     observation?.cancel()
                     _uiState.update { it.copy(isLoading = false) }
                 }
@@ -124,6 +147,11 @@ class ShoppingListViewModel(private val repository: ShoppingRepository) : ViewMo
                 is ShoppingListUiIntent.EditName -> state.copy(editor = state.editor?.copy(nameInput = intent.value, nameError = null))
                 is ShoppingListUiIntent.EditQuantity -> state.copy(editor = state.editor?.copy(quantityInput = intent.value))
                 is ShoppingListUiIntent.EditMemo -> state.copy(editor = state.editor?.copy(memoInput = intent.value))
+                is ShoppingListUiIntent.EditorFocusChanged -> state.copy(editor = state.editor?.let { editor ->
+                    if (editor.original.id != intent.itemId) editor
+                    else if (intent.focused) editor.copy(focusedField = intent.field)
+                    else if (editor.focusedField == intent.field) editor.copy(focusedField = null) else editor
+                })
                 ShoppingListUiIntent.CancelEdit -> state.copy(editor = null, operationError = null)
             }
         }
