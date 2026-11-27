@@ -256,6 +256,7 @@ private fun AppError.toUi(): TogetherOperationError = when (this) {
     AppError.InvalidInput -> TogetherOperationError.InvalidInput
     AppError.Storage -> TogetherOperationError.Storage
     AppError.NotFound -> TogetherOperationError.Unavailable
+    is AppError.Shopping -> TogetherOperationError.Unavailable
     is AppError.Invitation -> TogetherOperationError.Unavailable
     is AppError.Remote -> when (reason) {
         RemoteFailure.Configuration -> TogetherOperationError.Configuration

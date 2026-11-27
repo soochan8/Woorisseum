@@ -8,7 +8,10 @@ data class ShoppingItem(
     val memo: String? = null,
     val purchased: Boolean = false,
     val category: ShoppingCategory? = null,
+    /** 내용 버전. 구매 체크 버전·삭제 확인용 전체 행 버전과 구분한다. */
     val revision: Long = 0,
+    val purchaseRevision: Long = 0,
+    val rowRevision: Long = revision,
 ) {
     init {
         require(id.isNotBlank())

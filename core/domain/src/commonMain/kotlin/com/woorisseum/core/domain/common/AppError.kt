@@ -2,6 +2,7 @@ package com.woorisseum.core.domain.common
 
 /** data가 외부 구현의 실패를 변환하는 공통 오류 계약이다. 표시 문구는 feature가 결정한다. */
 sealed interface AppError {
+    data class Shopping(val reason: ShoppingFailure) : AppError
     data class Invitation(val reason: InvitationFailure) : AppError
     /** 서버 통신·인증 실패를 외부 예외 없이 전달한다. */
     data class Remote(val reason: RemoteFailure) : AppError
@@ -26,3 +27,6 @@ enum class RemoteFailure { Network, Authentication, Permission, RateLimited, Una
 enum class InvitationFailure {
     ProfileRequired, NotFound, Self, Used, Revoked, Expired, Full, AlreadyConnected, CurrentHouseholdHasData, IssuanceResultUnavailable
 }
+
+/** 장보기 저장 경계에서 사용자가 복구해야 하는 업무 실패다. */
+enum class ShoppingFailure { ScopeChanged, CategoryUsageChanged, PendingWrite, SavedRefreshFailed, DuplicateName, InitializationRequired, InitializationConflict }

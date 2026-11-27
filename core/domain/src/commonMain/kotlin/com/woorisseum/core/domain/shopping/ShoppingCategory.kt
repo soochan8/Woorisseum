@@ -20,10 +20,10 @@ value class ShoppingCategory(val id: String) {
 
 /** 편집 가능한 이름이다. 기본 분류의 번역은 feature에서 주입한다. */
 data class ShoppingCategoryDefinition(val category: ShoppingCategory, val name: String, val revision: Long = 0) {
-    init { require(name.isNotBlank() && name == name.trim()) }
+    init { require(name.isNotBlank() && name == ShoppingText.normalize(name)) }
 }
 
-enum class ShoppingCategoryNameError { REQUIRED, DUPLICATE, RESERVED }
+enum class ShoppingCategoryNameError { REQUIRED, DUPLICATE, RESERVED, TOO_LONG }
 
 /** 분류 이름은 앞뒤 공백을 제거해 비교한다. UI 제어용 이름도 일반 분류로 등록하지 않는다. */
 fun validateShoppingCategoryName(
@@ -32,9 +32,10 @@ fun validateShoppingCategoryName(
     excluding: ShoppingCategory? = null,
     reservedNames: Set<String> = emptySet(),
 ): ShoppingCategoryNameError? {
-    val normalized = name.trim()
+    val normalized = ShoppingText.normalize(name)
     return when {
         normalized.isEmpty() -> ShoppingCategoryNameError.REQUIRED
+        !ShoppingText.valid(normalized, required = true) -> ShoppingCategoryNameError.TOO_LONG
         reservedNames.any { it.equals(normalized, ignoreCase = true) } -> ShoppingCategoryNameError.RESERVED
         categories.any { it.category != excluding && it.name.lowercase() == normalized.lowercase() } -> ShoppingCategoryNameError.DUPLICATE
         else -> null

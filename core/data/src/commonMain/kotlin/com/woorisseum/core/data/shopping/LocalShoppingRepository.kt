@@ -41,19 +41,19 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
             if (error is SQLiteException) emit(AppResult.Failure(AppError.Storage)) else throw error
         }
 
-    override suspend fun addItem(input: ShoppingItemInput): AppResult<Unit> = storage {
+    override suspend fun addItem(input: ShoppingItemInput, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
-            if (!validInput(input)) return@withWriteTransaction invalid()
+            if (scope != ShoppingScope.Personal || !validInput(input)) return@withWriteTransaction invalid()
             if (dao.duplicateItem(input.name.trim(), "") > 0) return@withWriteTransaction conflict()
             dao.insertItem(input.toEntity(Uuid.random().toString()))
             success()
         }
     }
 
-    override suspend fun updateItem(id: String, input: ShoppingItemInput, expectedRevision: Long): AppResult<Unit> = storage {
+    override suspend fun updateItem(id: String, input: ShoppingItemInput, expectedRevision: Long, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
             val current = dao.item(id) ?: return@withWriteTransaction missing()
-            if (!validRevision(expectedRevision) || !validInput(input)) return@withWriteTransaction invalid()
+            if (scope != ShoppingScope.Personal || !validRevision(expectedRevision) || !validInput(input)) return@withWriteTransaction invalid()
             if (current.revision != expectedRevision || dao.duplicateItem(input.name.trim(), id) > 0) return@withWriteTransaction conflict()
             val value = input.toEntity(id)
             if (dao.updateItem(id, value.name, value.quantity, value.memo, value.categoryId, expectedRevision) != 1) {
@@ -63,14 +63,23 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
         }
     }
 
-    override suspend fun setPurchased(id: String, purchased: Boolean): AppResult<Unit> = storage {
+    override suspend fun setPurchased(id: String, purchased: Boolean, expectedRevision: Long, scope: ShoppingScope): AppResult<Unit> = storage {
+        if (scope != ShoppingScope.Personal || expectedRevision != 0L) return@storage invalid()
         if (dao.setPurchased(id, purchased) == 1) success() else missing()
     }
-    override suspend fun deleteItem(id: String): AppResult<Unit> = storage { dao.deleteItem(id); success() }
-
-    override suspend fun addCategory(name: String): AppResult<Unit> = storage {
+    override suspend fun deleteItem(id: String, expectedRevision: Long, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
-            val value = name.trim()
+            if (scope != ShoppingScope.Personal) return@withWriteTransaction invalid()
+            val row = dao.item(id) ?: return@withWriteTransaction success()
+            if (row.revision != expectedRevision) return@withWriteTransaction conflict()
+            dao.deleteItem(id); success()
+        }
+    }
+
+    override suspend fun addCategory(name: String, scope: ShoppingScope): AppResult<Unit> = storage {
+        database.withWriteTransaction {
+            val value = ShoppingText.normalize(name)
+            if (scope != ShoppingScope.Personal || !ShoppingText.valid(value, true)) return@withWriteTransaction invalid()
             if (value.isEmpty()) return@withWriteTransaction invalid()
             if (dao.duplicateCategory(value.lowercase(), "") > 0) return@withWriteTransaction conflict()
             val categories = dao.categories()
@@ -80,19 +89,23 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
         }
     }
 
-    override suspend fun renameCategory(category: ShoppingCategory, name: String, expectedRevision: Long): AppResult<Unit> = storage {
+    override suspend fun renameCategory(category: ShoppingCategory, name: String, expectedRevision: Long, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
             val current = dao.category(category.id) ?: return@withWriteTransaction missing()
-            val value = name.trim()
+            val value = ShoppingText.normalize(name)
+            if (scope != ShoppingScope.Personal || !ShoppingText.valid(value, true)) return@withWriteTransaction invalid()
             if (value.isEmpty() || !validRevision(expectedRevision)) return@withWriteTransaction invalid()
             if (current.revision != expectedRevision || dao.duplicateCategory(value.lowercase(), category.id) > 0) return@withWriteTransaction conflict()
             if (dao.renameCategory(category.id, value, value.lowercase(), expectedRevision) == 1) success() else conflict()
         }
     }
 
-    override suspend fun deleteCategory(category: ShoppingCategory, expectedRevision: Long): AppResult<Unit> = storage {
+    override suspend fun deleteCategory(category: ShoppingCategory, expectedRevision: Long, expectedItemCount: Int?, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
+            if (scope != ShoppingScope.Personal) return@withWriteTransaction invalid()
             val current = dao.category(category.id) ?: return@withWriteTransaction success()
+            if (expectedItemCount != null && dao.items().count { it.categoryId == category.id } != expectedItemCount)
+                return@withWriteTransaction AppResult.Failure(com.woorisseum.core.domain.common.AppError.Shopping(com.woorisseum.core.domain.common.ShoppingFailure.CategoryUsageChanged))
             if (current.revision != expectedRevision) return@withWriteTransaction conflict()
             if (dao.items().any { it.categoryId == category.id && !validRevision(it.revision) }) return@withWriteTransaction invalid()
             dao.clearCategory(category.id)
@@ -102,8 +115,9 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
         }
     }
 
-    override suspend fun moveCategory(category: ShoppingCategory, before: ShoppingCategory?): AppResult<Unit> = storage {
+    override suspend fun moveCategory(category: ShoppingCategory, before: ShoppingCategory?, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {
+            if (scope != ShoppingScope.Personal) return@withWriteTransaction invalid()
             val current = dao.categories()
             val moving = current.find { it.id == category.id } ?: return@withWriteTransaction missing()
             if (category == before) return@withWriteTransaction success()
@@ -116,7 +130,7 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
         }
     }
 
-    private suspend fun validInput(input: ShoppingItemInput): Boolean = input.name.isNotBlank() &&
+    private suspend fun validInput(input: ShoppingItemInput): Boolean = ShoppingText.valid(input.name, true) && ShoppingText.valid(input.quantity) && ShoppingText.valid(input.memo) &&
         (input.category?.let { dao.category(it.id) != null } != false)
 }
 private fun validRevision(value: Long) = value >= 0 && value < Long.MAX_VALUE
