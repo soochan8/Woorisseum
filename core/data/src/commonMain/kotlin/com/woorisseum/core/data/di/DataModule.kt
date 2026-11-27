@@ -18,6 +18,10 @@ import com.woorisseum.core.data.transaction.fixed.LocalFixedExpenseRepository
 import com.woorisseum.core.domain.transaction.fixed.FixedExpenseRepository
 
 val dataModule = module {
+    single<com.woorisseum.core.domain.shopping.ShoppingPresenceRepository> {
+        com.woorisseum.core.data.shopping.SupabaseShoppingPresenceRepository(
+            if (get<SupabaseConfig>().isConfigured) get<io.github.jan.supabase.SupabaseClient>() else null, get(), get())
+    }
     single { SupabaseShoppingDataSource(get(), get()) }
     single<ShoppingRepository> { DefaultShoppingRepository(LocalShoppingRepository(get()), get(),
         if (get<SupabaseConfig>().isConfigured) get<SupabaseShoppingDataSource>() else null) }
