@@ -72,7 +72,7 @@ shared: DI 조립, 앱의 현재 공유 공간 연결
 - Supabase의 익명 로그인도 세션을 받은 뒤에는 `authenticated` 역할이다. 로그인 화면이 없다는 이유로 `anon`에 업무 접근을 열지 않는다.
 - 직접 쓰기 정책·권한은 추가하지 않는다. 2차 `security definer` RPC는 RLS 자동 보호를 가정하지 않고 구성원·대상 공간·버전을 직접 검증하고, 앱 역할에는 해당 공개 RPC 실행만 허용한다.
 - [3차 SQL](../supabase/migrations/20261127000300_shared_shopping_realtime.sql)은 `shopping_lists`만 `supabase_realtime` publication에 등록한다. 모든 실제 쓰기가 올리는 목록 revision을 재조회 신호로 사용하므로 물품·분류·삭제 payload를 별도로 병합하지 않는다. 구독 직후·재연결·화면 복귀 시 일관된 목록 스냅샷을 다시 읽어 누락을 복구한다. Realtime 이벤트 도착 순서나 기기 시각에만 의존하지 않는다.
-- 편집자 표시·Presence는 저장 데이터의 편집 잠금이나 충돌 방지 장치가 아니다. 별도로 구현한다.
+- 편집자 표시·Presence는 저장 데이터의 편집 잠금이나 충돌 방지 장치가 아니다. [별도 private Presence 채널](shared-shopping-presence.md)로 처리한다.
 
 공식 근거: [Supabase RLS와 역할](https://supabase.com/docs/guides/database/postgres/row-level-security), [Postgres Changes의 DELETE·RLS 제약](https://supabase.com/docs/guides/realtime/postgres-changes).
 
