@@ -1,5 +1,6 @@
 package com.woorisseum.feature.shopping.screen
 
+import com.woorisseum.core.designsystem.component.WoorisseumTextButton
 import com.woorisseum.core.domain.shopping.ShoppingCategoryDefinition
 import com.woorisseum.core.designsystem.component.WoorisseumPrimaryButton
 import com.woorisseum.core.designsystem.component.WoorisseumSecondaryButton
@@ -39,6 +40,8 @@ fun ShoppingItemEditorSheet(
     editingUsers: List<ShoppingCollaboratorUiModel> = emptyList(),
     isSaving: Boolean = false,
     operationError: ShoppingStorageError? = null,
+    readOnly: Boolean = false,
+    shared: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val imeInsets = WindowInsets.ime
@@ -94,37 +97,40 @@ fun ShoppingItemEditorSheet(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 WoorisseumTextField(value = state.nameInput, onValueChange = { onIntent(ShoppingListUiIntent.EditName(it)) },
                     label = { Text(stringResource(Res.string.shopping_quick_name)) }, modifier = Modifier.fillMaxWidth(),
-                    singleLine = true, enabled = !isSaving, isError = state.nameError != null,
+                    singleLine = true, enabled = !isSaving && !readOnly, isError = state.nameError != null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
                     supportingText = state.nameError?.let { error -> { Text(shoppingNameErrorText(error)) } })
                 Text(stringResource(Res.string.shopping_category_optional), style = MaterialTheme.typography.labelLarge)
                 ShoppingCategorySelector(state.category, categories = categories, onBeforeOpen = hideKeyboard) { onIntent(ShoppingListUiIntent.EditCategory(it)) }
                 WoorisseumTextField(value = state.quantityInput, onValueChange = { onIntent(ShoppingListUiIntent.EditQuantity(it)) },
-                    label = { Text(stringResource(Res.string.shopping_quantity)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isSaving,
+                    label = { Text(stringResource(Res.string.shopping_quantity)) }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !isSaving && !readOnly,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
                     supportingText = { Text(stringResource(Res.string.shopping_quantity_hint)) })
                 WoorisseumTextField(value = state.memoInput, onValueChange = { onIntent(ShoppingListUiIntent.EditMemo(it)) },
-                    label = { Text(stringResource(Res.string.shopping_memo)) }, modifier = Modifier.fillMaxWidth(), enabled = !isSaving, minLines = 2, maxLines = 5)
-                Text(stringResource(Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
+                    label = { Text(stringResource(Res.string.shopping_memo)) }, modifier = Modifier.fillMaxWidth(), enabled = !isSaving && !readOnly, minLines = 2, maxLines = 5)
+                Text(stringResource(if (shared) Res.string.shopping_shared_notice else Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 operationError?.let { error ->
                     ShoppingOperationError(error)
+                    WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.Retry) }, enabled = !isSaving) {
+                        Text(stringResource(if (error == ShoppingStorageError.PENDING_WRITE) Res.string.shopping_resolve_write else Res.string.shopping_retry))
+                    }
                     if (error == ShoppingStorageError.CONFLICT) {
-                        WoorisseumSecondaryButton(onClick = { onIntent(ShoppingListUiIntent.ReloadEditor) }, enabled = !isSaving) {
+                        WoorisseumSecondaryButton(onClick = { onIntent(ShoppingListUiIntent.ReloadEditor) }, enabled = !isSaving && !readOnly) {
                             Text(stringResource(Res.string.shopping_reload_editor))
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     WoorisseumSecondaryButton(onClick = { hideKeyboard(); onIntent(ShoppingListUiIntent.CancelEdit) }, enabled = !isSaving, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(Res.string.shopping_cancel))
+                        Text(stringResource(if (readOnly) Res.string.shopping_close else Res.string.shopping_cancel))
                     }
                     WoorisseumPrimaryButton(onClick = {
                         hideKeyboard()
                         onIntent(ShoppingListUiIntent.SubmitEdit)
-                    }, enabled = state.hasChanges && !isSaving, modifier = Modifier.weight(1f)) {
+                    }, enabled = state.hasChanges && !isSaving && !readOnly, modifier = Modifier.weight(1f)) {
                         Text(stringResource(if (isSaving) Res.string.shopping_saving else Res.string.shopping_apply))
                     }
                 }

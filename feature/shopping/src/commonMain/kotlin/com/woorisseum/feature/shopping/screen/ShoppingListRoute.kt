@@ -19,6 +19,7 @@ fun ShoppingListRoute(
     viewModel: ShoppingListViewModel = koinViewModel(),
 ) {
     InitializeShoppingCategories(viewModel::onIntent)
+    ObserveShoppingLifecycle(viewModel)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ShoppingListScreen(state, viewModel::onIntent, onBack, modifier, onOpenHistory = onOpenHistory, showBackButton = showBackButton)
     if (state.finishItemIds != null) {
@@ -29,7 +30,8 @@ fun ShoppingListRoute(
     state.editor?.let { editor ->
         state.currentEditedItem?.let { current ->
             ShoppingItemEditorSheet(editor, viewModel::onIntent, purchased = current.purchased, categories = state.categories,
-                isSaving = state.isSaving, operationError = state.operationError,
+                isSaving = state.isSaving, readOnly = state.operationError == com.woorisseum.feature.shopping.model.ShoppingStorageError.PENDING_WRITE,
+                shared = state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared, operationError = state.operationError,
                 editingUsers = (state.presence as? ShoppingPresenceUiState.Connected)?.editing?.get(current.id).orEmpty())
         }
     }

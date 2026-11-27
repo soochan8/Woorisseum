@@ -45,6 +45,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ShoppingCategoryRoute(onBack: () -> Unit, viewModelStoreOwner: ViewModelStoreOwner) {
     val viewModel: ShoppingListViewModel = koinViewModel(viewModelStoreOwner = viewModelStoreOwner)
     InitializeShoppingCategories(viewModel::onIntent)
+    ObserveShoppingLifecycle(viewModel)
     LaunchedEffect(viewModel) { viewModel.onIntent(ShoppingListUiIntent.CloseCategoryManagement) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ShoppingCategoryScreen(state, viewModel::onIntent, onBack)
@@ -98,7 +99,7 @@ fun ShoppingCategoryScreen(
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item(key = "notice") { Text(stringResource(Res.string.shopping_categories_notice),
+            item(key = "notice") { Text(stringResource(if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared) Res.string.shopping_shared_notice else Res.string.shopping_categories_notice),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
             if (state.categoriesInitialized && !state.isLoading && state.loadError == null && state.categories.isEmpty()) item(key = "empty") {
@@ -174,8 +175,9 @@ fun ShoppingCategoryScreen(
             title = { Text(stringResource(if (draft.original == null) Res.string.shopping_category_add else Res.string.shopping_category_edit)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.operationError?.let { ShoppingOperationError(it) }
+                if (state.operationError != null || state.loadError != null) ShoppingRefreshButton(state, onIntent)
                 WoorisseumTextField(draft.nameInput, { onIntent(ShoppingListUiIntent.CategoryNameChanged(it)) },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = state.canWrite,
                     label = { Text(stringResource(Res.string.shopping_category_name)) }, isError = draft.error != null,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onIntent(ShoppingListUiIntent.SubmitCategory) }),
@@ -183,13 +185,14 @@ fun ShoppingCategoryScreen(
                         ShoppingCategoryNameError.REQUIRED -> Res.string.shopping_category_name_required
                         ShoppingCategoryNameError.DUPLICATE -> Res.string.shopping_category_name_duplicate
                         ShoppingCategoryNameError.RESERVED -> Res.string.shopping_category_name_reserved
+                        ShoppingCategoryNameError.TOO_LONG -> Res.string.shopping_input_limit
                     })) } })
             } },
             confirmButton = { WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.SubmitCategory) }, enabled = draft.hasChanges && state.canWrite) {
                 Text(stringResource(Res.string.shopping_category_save))
             } },
             dismissButton = { WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.CancelCategoryEdit) }) {
-                Text(stringResource(Res.string.shopping_cancel))
+                Text(stringResource(if (state.operationError == ShoppingStorageError.PENDING_WRITE) Res.string.shopping_close else Res.string.shopping_cancel))
             } },
         )
     }
@@ -200,13 +203,14 @@ fun ShoppingCategoryScreen(
             title = { Text(stringResource(Res.string.shopping_category_delete_title, definition.name)) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.operationError?.let { ShoppingOperationError(it) }
+                if (state.operationError != null || state.loadError != null) ShoppingRefreshButton(state, onIntent)
                 Text(if (count > 0) stringResource(Res.string.shopping_category_delete_used, count)
                 else stringResource(Res.string.shopping_category_delete_unused)) } },
             confirmButton = { WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.ConfirmDeleteCategory) }, enabled = state.canWrite) {
                 Text(stringResource(Res.string.shopping_delete), color = MaterialTheme.colorScheme.error)
             } },
             dismissButton = { WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.CancelDeleteCategory) }) {
-                Text(stringResource(Res.string.shopping_cancel))
+                Text(stringResource(if (state.operationError == ShoppingStorageError.PENDING_WRITE) Res.string.shopping_close else Res.string.shopping_cancel))
             } },
         )
     }

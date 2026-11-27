@@ -120,11 +120,15 @@ fun ShoppingListScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(key = "notice") {
-                Text(stringResource(Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared) Res.string.shopping_shared_notice else Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
-            item(key = "presence") { ShoppingPresenceHeader(state.presence) }
+            item(key = "presence") {
+                if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared)
+                    Text(stringResource(Res.string.shopping_shared_presence_unavailable), style = MaterialTheme.typography.bodySmall)
+                else ShoppingPresenceHeader(state.presence)
+            }
             item(key = "finish") {
                 WoorisseumSecondaryButton(onClick = {
                     revealedItemId = null
@@ -228,7 +232,7 @@ internal fun ShoppingPresenceHeader(presence: ShoppingPresenceUiState) {
         when (presence) {
             ShoppingPresenceUiState.NotConnected -> {
                 Text(stringResource(Res.string.shopping_disconnected), style = MaterialTheme.typography.labelLarge)
-                Text(stringResource(Res.string.shopping_presence_unavailable), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(Res.string.shopping_shared_presence_unavailable), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is ShoppingPresenceUiState.Connected -> Text(
@@ -243,4 +247,5 @@ internal fun ShoppingPresenceHeader(presence: ShoppingPresenceUiState) {
 internal fun shoppingNameErrorText(error: ShoppingNameError): String = stringResource(when (error) {
     ShoppingNameError.REQUIRED -> Res.string.shopping_name_required
     ShoppingNameError.DUPLICATE -> Res.string.shopping_name_duplicate
+    ShoppingNameError.TOO_LONG -> Res.string.shopping_input_limit
 })

@@ -49,7 +49,7 @@
     <string name="shopping_finish">마치기</string>
     <string name="shopping_history_count">기록 %1$d</string>
     <string name="shopping_history_title">장보기 기록</string>
-    <string name="shopping_history_notice">장보기 기록 저장은 준비 중이에요. 현재 물품은 이 기기에 저장돼요.</string>
+    <string name="shopping_history_notice">장보기 완료 기록 저장은 준비 중이에요.</string>
     <string name="shopping_history_empty">아직 마친 장보기가 없어요</string>
     <string name="shopping_history_date">%1$d년 %2$d월 %3$d일 장보기 · %4$s:%5$s</string>
     <string name="shopping_history_item_count">구매한 물건 %1$d개</string>
@@ -82,4 +82,25 @@
     <string name="shopping_invalid_input">입력값이나 선택한 카테고리를 확인해 주세요.</string>
     <string name="shopping_retry">다시 불러오기</string>
     <string name="shopping_reload_editor">입력을 버리고 최신 내용으로 다시 열기</string>
+    <string name="shopping_shared_notice">두 사람이 함께 쓰는 목록이에요. 연결되면 상대방의 변경이 자동으로 반영돼요.</string>
+    <string name="shopping_scope_notice">현재 사용 범위의 목록을 표시하고 있어요. 기존 개인 목록은 이 기기에 그대로 보관돼요.</string>
+    <string name="shopping_shared_presence_unavailable">실시간 접속·편집자 표시는 준비 중이에요.</string>
+    <string name="shopping_input_limit">이름을 입력하고 각 입력을 100자 이내로 확인해 주세요. 수량·메모는 비워도 돼요.</string>
+    <string name="shopping_network_error">인터넷 연결을 확인한 뒤 다시 불러와 주세요. 다른 저장소로 자동 전환하지 않아요.</string>
+    <string name="shopping_auth_error">사용자 인증을 확인하지 못했어요. 다시 불러와 주세요.</string>
+    <string name="shopping_permission_error">이 목록에 접근할 수 없어요. 함께 쓰기 연결 상태를 확인해 주세요.</string>
+    <string name="shopping_rate_error">요청이 많아요. 잠시 후 다시 시도해 주세요.</string>
+    <string name="shopping_server_error">서버에 연결하지 못했어요. 잠시 후 다시 불러와 주세요.</string>
+    <string name="shopping_response_error">서버 응답을 확인하지 못했어요. 다시 불러와 주세요.</string>
+    <string name="shopping_config_error">공유 서버 설정을 확인하지 못했어요.</string>
+    <string name="shopping_scope_error">연결 상태나 목록 범위가 달라졌어요. 다시 불러온 뒤 입력을 확인해 주세요.</string>
+    <string name="shopping_usage_error">이 카테고리를 사용하는 물품 수가 달라졌어요. 최신 목록에서 삭제를 다시 선택해 주세요.</string>
+    <string name="shopping_pending_write">저장 결과를 확인하지 못했어요. 닫아도 저장 요청은 취소되지 않아요. 결과를 확인할 때까지 새 저장은 잠시 멈춰요.</string>
+    <string name="shopping_resolve_write">저장 결과 확인</string>
+    <string name="shopping_saved_refresh_failed">저장은 완료됐어요. 최신 목록만 다시 불러와 주세요.</string>
+    <string name="shopping_initialization_error">공유 목록을 준비하지 못했어요. 기존 데이터는 유지돼요. 연결 상태를 확인하고 다시 불러와 주세요.</string>
+    <string name="shopping_close">닫기</string>
+    <string name="shopping_live">실시간 연결됨</string>
+    <string name="shopping_connecting">공동 목록에 연결 중이에요</string>
+    <string name="shopping_reconnecting">연결을 다시 시도하고 있어요. 연결되면 최신 목록을 불러와요.</string>
 </resources>

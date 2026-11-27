@@ -1,5 +1,6 @@
 package com.woorisseum.feature.shopping.model
 
+import com.woorisseum.core.domain.shopping.ShoppingScope
 import com.woorisseum.core.domain.shopping.ShoppingTrip
 import com.woorisseum.core.domain.shopping.ShoppingItem
 import com.woorisseum.core.domain.shopping.ShoppingCategory
@@ -9,6 +10,9 @@ import com.woorisseum.core.domain.shopping.ShoppingCategoryNameError
 /** DB 목록과 입력 초안을 구분한다. 로컬 저장은 기기 간 공유를 의미하지 않는다. */
 data class ShoppingListUiState(
     val items: List<ShoppingItem> = emptyList(),
+    val scope: ShoppingScope = ShoppingScope.Personal,
+    val connection: com.woorisseum.core.domain.shopping.ShoppingConnection = com.woorisseum.core.domain.shopping.ShoppingConnection.NotShared,
+    val scopeChanged: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val loadError: ShoppingStorageError? = null,
@@ -19,6 +23,8 @@ data class ShoppingListUiState(
     val reservedCategoryNames: Set<String> = emptySet(),
     val categoryEditor: ShoppingCategoryEditorUiState? = null,
     val categoryToDelete: ShoppingCategory? = null,
+    val deleteCategoryRevision: Long? = null,
+    val deleteCategoryUsage: Int? = null,
     val trips: List<ShoppingTrip> = emptyList(),
     val finishItemIds: Set<String>? = null,
     val quickNameInput: String = "",
@@ -30,7 +36,7 @@ data class ShoppingListUiState(
     val editor: ShoppingItemEditorUiState? = null,
     val presence: ShoppingPresenceUiState = ShoppingPresenceUiState.NotConnected,
 ) {
-    val canWrite: Boolean get() = categoriesInitialized && !isLoading && loadError == null && !isSaving
+    val canWrite: Boolean get() = categoriesInitialized && !isLoading && loadError == null && !isSaving && operationError != ShoppingStorageError.PENDING_WRITE
     val categoryUsage: Map<ShoppingCategory?, Int> get() = items.groupingBy { it.category }.eachCount()
     val totalPurchasedCount: Int get() = items.count { it.purchased }
     val itemsToFinish: List<ShoppingItem> get() = items.filter { it.purchased && it.id in finishItemIds.orEmpty() }
@@ -53,7 +59,7 @@ data class ShoppingItemEditorUiState(
         memoInput.normalizedShoppingText() != original.memo.normalizedShoppingText() || category != original.category
 }
 
-enum class ShoppingNameError { REQUIRED, DUPLICATE }
+enum class ShoppingNameError { REQUIRED, DUPLICATE, TOO_LONG }
 
 data class ShoppingCategoryEditorUiState(
     val original: ShoppingCategoryDefinition? = null,
@@ -63,9 +69,13 @@ data class ShoppingCategoryEditorUiState(
     val hasChanges: Boolean get() = original == null || nameInput.trim() != original.name
 }
 
-enum class ShoppingStorageError { STORAGE, NOT_FOUND, CONFLICT, INVALID_INPUT }
+enum class ShoppingStorageError { STORAGE, NOT_FOUND, CONFLICT, INVALID_INPUT, NETWORK, AUTHENTICATION, PERMISSION, RATE_LIMITED,
+    UNAVAILABLE, INVALID_RESPONSE, CONFIGURATION, SCOPE_CHANGED, CATEGORY_USAGE_CHANGED,
+    PENDING_WRITE, SAVED_REFRESH_FAILED, DUPLICATE_NAME, INITIALIZATION }
 
 sealed interface ShoppingListUiIntent {
+    data class ScreenVisible(val lease: String) : ShoppingListUiIntent
+    data class ScreenHidden(val lease: String) : ShoppingListUiIntent
     data object Retry : ShoppingListUiIntent
     data object DismissStorageError : ShoppingListUiIntent
     data object ReloadEditor : ShoppingListUiIntent
