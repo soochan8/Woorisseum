@@ -6,6 +6,8 @@ import com.woorisseum.core.domain.common.RemoteFailure
 import com.woorisseum.core.data.household.SupabaseHouseholdRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import com.woorisseum.core.domain.common.AppError
 import com.woorisseum.core.domain.common.AppResult
@@ -24,6 +26,7 @@ class SupabaseConfig(val url: String, val publishableKey: String) {
 }
 
 fun remoteModule(config: SupabaseConfig) = module {
+    single { config }
     single {
         createSupabaseClient(config.url, config.publishableKey) {
             defaultLogLevel = LogLevel.NONE
@@ -34,6 +37,7 @@ fun remoteModule(config: SupabaseConfig) = module {
                 enableLifecycleCallbacks = false
             }
             install(Postgrest) { timeout = 15.seconds; maxRetries = 0 }
+            install(Realtime) { disconnectOnEmptyChannelsAfter = Duration.ZERO }
         }
     }
     single<SessionRepository> {

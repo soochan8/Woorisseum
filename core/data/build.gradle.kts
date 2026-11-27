@@ -12,6 +12,7 @@ kotlin {
 
             implementation(libs.supabase.auth)
             implementation(libs.supabase.postgrest)
+            implementation(libs.supabase.realtime)
             implementation(libs.ktor.client.core)
             implementation(libs.kotlinx.io.core)
             implementation(libs.kotlinx.coroutines.core)

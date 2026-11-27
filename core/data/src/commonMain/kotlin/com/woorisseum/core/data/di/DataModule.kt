@@ -10,12 +10,17 @@ import com.woorisseum.core.data.transaction.card.LocalCardRepository
 import com.woorisseum.core.domain.transaction.card.CardRepository
 import com.woorisseum.core.domain.shopping.ShoppingRepository
 import com.woorisseum.core.data.shopping.LocalShoppingRepository
+import com.woorisseum.core.data.shopping.DefaultShoppingRepository
+import com.woorisseum.core.data.shopping.SupabaseShoppingDataSource
+import com.woorisseum.core.data.auth.SupabaseConfig
 import org.koin.dsl.module
 import com.woorisseum.core.data.transaction.fixed.LocalFixedExpenseRepository
 import com.woorisseum.core.domain.transaction.fixed.FixedExpenseRepository
 
 val dataModule = module {
-    single<ShoppingRepository> { LocalShoppingRepository(get()) }
+    single { SupabaseShoppingDataSource(get(), get()) }
+    single<ShoppingRepository> { DefaultShoppingRepository(LocalShoppingRepository(get()), get(),
+        if (get<SupabaseConfig>().isConfigured) get<SupabaseShoppingDataSource>() else null) }
     single<FixedExpenseRepository> { LocalFixedExpenseRepository(get()) }
     single<BudgetRepository> { LocalBudgetRepository(get<WoorisseumDatabase>().budgetDao()) }
     single<ExpenseRepository> { LocalExpenseRepository(get()) }
