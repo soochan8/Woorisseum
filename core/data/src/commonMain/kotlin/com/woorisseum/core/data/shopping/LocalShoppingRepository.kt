@@ -12,10 +12,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** DB가 원본이다. 이름 중복 검사·참조 확인·쓰기를 같은 쓰기 트랜잭션에서 처리한다. */
 internal class LocalShoppingRepository(private val database: WoorisseumDatabase) : ShoppingRepository {
     private val dao = database.shoppingDao()
+    private val history = database.shoppingTripDao()
 
     override suspend fun initializeCategories(defaults: List<ShoppingCategoryDefinition>): AppResult<Unit> = storage {
         database.withWriteTransaction {
@@ -35,11 +38,40 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
     override fun observeList(): Flow<AppResult<ShoppingList>> = dao.observeChanges()
         .map<List<String>, AppResult<ShoppingList>> {
             database.withReadTransaction {
-                AppResult.Success(ShoppingList(dao.categories().map { it.toDomain() }, dao.items().map { it.toDomain() }))
+                AppResult.Success(ShoppingList(dao.categories().map { it.toDomain() }, dao.items().map { it.toDomain() }, canFinish = true, tripCount = history.count()))
             }
         }.distinctUntilChanged().catch { error ->
             if (error is SQLiteException) emit(AppResult.Failure(AppError.Storage)) else throw error
         }
+
+    override suspend fun finishShopping(confirmedIds: Set<String>, scope: ShoppingScope): AppResult<Unit> = storage<Unit> {
+        if (scope != ShoppingScope.Personal || confirmedIds.isEmpty()) return@storage invalid()
+        database.withWriteTransaction {
+            val names = dao.categories().associate { ShoppingCategory(it.id) to it.name }
+            val completion = completeShopping(dao.items().map { it.toDomain() }, confirmedIds, Uuid.random().toString(), Clock.System.now(), names)
+                ?: return@withWriteTransaction AppResult.Failure(AppError.Shopping(com.woorisseum.core.domain.common.ShoppingFailure.NothingToFinish))
+            val trip = completion.trip
+            history.insertTrip(ShoppingTripEntity(trip.id, trip.completedAt.toEpochMilliseconds()))
+            history.insertItems(trip.items.mapIndexed { index, item -> ShoppingTripItemEntity(trip.id, item.id, index.toLong(),
+                item.name, item.quantity, item.memo, item.category?.id, item.category?.let(names::get)) })
+            trip.items.forEach { dao.deleteItem(it.id) }
+            success()
+        }
+    }
+
+    override suspend fun loadHistory(scope: ShoppingScope, before: ShoppingHistoryCursor?, limit: Int): AppResult<ShoppingHistoryPage> = storage<ShoppingHistoryPage> {
+        if (scope != ShoppingScope.Personal || limit !in 1..50) return@storage invalid()
+        database.withReadTransaction {
+            val rows = history.page(before?.completedAt?.toEpochMilliseconds(), before?.id, limit + 1)
+            val trips = rows.take(limit).map { row ->
+                val entries = history.items(row.id)
+                ShoppingTrip(row.id, Instant.fromEpochMilliseconds(row.completedAt), entries.map { item ->
+                    ShoppingItem(item.itemId, item.name, item.quantity, item.memo, true, item.categoryId?.let(::ShoppingCategory))
+                }, entries.mapNotNull { item -> item.categoryId?.let { ShoppingCategory(it) to requireNotNull(item.categoryName) } }.toMap())
+            }
+            AppResult.Success(ShoppingHistoryPage(trips, trips.lastOrNull()?.takeIf { rows.size > limit }?.let { ShoppingHistoryCursor(it.completedAt, it.id) }))
+        }
+    }
 
     override suspend fun addItem(input: ShoppingItemInput, scope: ShoppingScope): AppResult<Unit> = storage {
         database.withWriteTransaction {

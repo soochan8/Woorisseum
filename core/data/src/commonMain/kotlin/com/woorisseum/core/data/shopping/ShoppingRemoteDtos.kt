@@ -12,6 +12,8 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("categories_initialized") val initialized: Boolean,
     val categories: List<ShoppingCategoryDto>,
     val items: List<ShoppingItemDto>,
+    @SerialName("completion_available") val completionAvailable: Boolean = false,
+    @SerialName("trip_count") val tripCount: Long = 0,
 )
 @Serializable internal data class ShoppingCategoryDto(
     @SerialName("household_id") val householdId: String,
@@ -33,4 +35,19 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("request_id") val requestId: String,
     val operation: String, val changed: Boolean,
     @SerialName("list_revision") val listRevision: Long,
+)
+
+@Serializable internal data class ShoppingHistoryDto(
+    @SerialName("household_id") val householdId: String,
+    @SerialName("has_more") val hasMore: Boolean,
+    val trips: List<ShoppingTripDto>,
+)
+@Serializable internal data class ShoppingTripDto(val id: String,
+    @SerialName("completed_at") val completedAt: String, val items: List<ShoppingTripItemDto>)
+@Serializable internal data class ShoppingTripItemDto(
+    @SerialName("household_id") val householdId: String,
+    @SerialName("trip_id") val tripId: String, val id: String, val position: Long,
+    val name: String, val quantity: String?, val memo: String?,
+    @SerialName("category_id") val categoryId: String?,
+    @SerialName("category_name") val categoryName: String?,
 )

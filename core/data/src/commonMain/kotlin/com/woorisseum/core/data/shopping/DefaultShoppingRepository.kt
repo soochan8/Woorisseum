@@ -141,6 +141,21 @@ internal class DefaultShoppingRepository(
         serverList.value = AppResult.Success(list.copy(connection = realtimeConnection))
     }
 
+    override suspend fun finishShopping(confirmedIds: Set<String>, scope: ShoppingScope) = operate(scope,
+        { local.finishShopping(confirmedIds, scope) }, ShoppingOperation.FINISH) {
+        put("p_item_ids", JsonArray(confirmedIds.sorted().map(::JsonPrimitive)))
+    }
+
+    override suspend fun loadHistory(scope: ShoppingScope, before: ShoppingHistoryCursor?, limit: Int): AppResult<ShoppingHistoryPage> = mutex.withLock {
+        if (scope != selected.value) return@withLock scopeChanged()
+        if (scope == ShoppingScope.Personal) return@withLock local.loadHistory(scope, before, limit)
+        when (val current = resolveScope()) {
+            is AppResult.Failure -> return@withLock current
+            is AppResult.Success -> if (current.data != scope) return@withLock scopeChanged()
+        }
+        remote?.history(scope as ShoppingScope.Shared, before, limit) ?: scopeChanged()
+    }
+
     override suspend fun addItem(input: ShoppingItemInput, scope: ShoppingScope) = operate(scope,
         { local.addItem(input, scope) }, ShoppingOperation.ADD_ITEM) {
         itemInput(input); put("p_item_id", Uuid.random().toString())

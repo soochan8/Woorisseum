@@ -25,7 +25,9 @@ fun ShoppingListRoute(
     if (state.finishItemIds != null) {
         ShoppingFinishDialog(state.itemsToFinish.size, state.items.size - state.itemsToFinish.size,
             onCancel = { viewModel.onIntent(ShoppingListUiIntent.CancelFinish) },
-            onConfirm = { viewModel.onIntent(ShoppingListUiIntent.ConfirmFinish) })
+            onConfirm = { viewModel.onIntent(ShoppingListUiIntent.ConfirmFinish) },
+            isSaving = state.isSaving, canSubmit = state.canWrite, error = state.operationError,
+            onRetry = { viewModel.onIntent(ShoppingListUiIntent.Retry) })
     }
     state.editor?.let { editor ->
         state.currentEditedItem?.let { current ->

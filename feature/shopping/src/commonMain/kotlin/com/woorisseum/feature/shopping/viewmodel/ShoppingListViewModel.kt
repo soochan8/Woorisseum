@@ -22,6 +22,10 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
     private val _uiState = MutableStateFlow(ShoppingListUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
     private val visibleScreens = mutableSetOf<String>()
+    private val presenceScreens = mutableSetOf<String>()
+    private val historyScreens = mutableSetOf<String>()
+    private var historyJob: Job? = null
+    private var historyVersion: Pair<ShoppingScope, Long>? = null
     private var defaults: List<ShoppingCategoryDefinition>? = null
     private var observation: Job? = null
     private var pendingCompletion: ((ShoppingListUiState) -> ShoppingListUiState)? = null
@@ -49,18 +53,46 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
         when (intent) {
             is ShoppingListUiIntent.ScreenVisible -> {
                 visibleScreens.add(intent.lease)
-                visible.value = true
+                if (intent.showPresence) presenceScreens.add(intent.lease)
+                visible.value = presenceScreens.isNotEmpty()
                 if (defaults != null && !_uiState.value.isSaving && observation?.isActive != true) observe()
                 return
             }
             is ShoppingListUiIntent.ScreenHidden -> {
                 visibleScreens.remove(intent.lease)
+                presenceScreens.remove(intent.lease)
+                visible.value = presenceScreens.isNotEmpty()
                 if (visibleScreens.isEmpty()) {
                     visible.value = false
                     _uiState.update { it.copy(editor = it.editor?.copy(focusedField = null)) }
                     observation?.cancel()
                     _uiState.update { it.copy(isLoading = false) }
                 }
+                return
+            }
+            is ShoppingListUiIntent.HistoryEntered -> {
+                historyScreens.add(intent.lease)
+                loadHistory(reset = true)
+                return
+            }
+            is ShoppingListUiIntent.HistoryExited -> {
+                historyScreens.remove(intent.lease)
+                if (historyScreens.isEmpty()) {
+                    historyJob?.cancel()
+                    _uiState.update { it.copy(historyLoading = false) }
+                }
+                return
+            }
+            ShoppingListUiIntent.RefreshHistory -> { loadHistory(reset = true); return }
+            ShoppingListUiIntent.LoadMoreHistory -> { if (_uiState.value.historyNext != null) loadHistory(reset = false); return }
+            ShoppingListUiIntent.RetryHistory -> {
+                if (_uiState.value.loadError != null) observe() else loadHistory(reset = _uiState.value.trips.isEmpty())
+                return
+            }
+            ShoppingListUiIntent.ConfirmFinish -> {
+                val state = _uiState.value
+                val ids = state.finishItemIds ?: return
+                if (state.canFinish && ids.isNotEmpty()) write({ repository.finishShopping(ids, state.scope) }) { it.copy(finishItemIds = null) }
                 return
             }
             is ShoppingListUiIntent.InitializeCategories -> {
@@ -108,6 +140,7 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
         if (_uiState.value.operationError == ShoppingStorageError.PENDING_WRITE || _uiState.value.loadError == ShoppingStorageError.PENDING_WRITE) {
             _uiState.update { state -> when (intent) {
                 ShoppingListUiIntent.CancelEdit -> state.copy(editor = null)
+                ShoppingListUiIntent.CancelFinish -> state.copy(finishItemIds = null)
                 ShoppingListUiIntent.CancelCategoryEdit -> state.copy(categoryEditor = null)
                 ShoppingListUiIntent.CancelDeleteCategory -> state.copy(categoryToDelete = null)
                 ShoppingListUiIntent.CloseCategoryManagement -> state.copy(categoryEditor = null, categoryToDelete = null)
@@ -134,8 +167,9 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
                         deleteCategoryUsage = state.categoryUsage[intent.category] ?: 0)
                 ShoppingListUiIntent.CancelDeleteCategory -> state.copy(categoryToDelete = null, operationError = null)
                 ShoppingListUiIntent.CloseCategoryManagement -> state.copy(categoryEditor = null, categoryToDelete = null, operationError = null)
-                // 완료 기록 저장을 연결하기 전에는 현재 물품을 제거하지 않는다.
-                ShoppingListUiIntent.RequestFinish, ShoppingListUiIntent.ConfirmFinish -> state
+                // 확인 시점의 ID만 고정하고, 실제 구매 상태는 저장소가 트랜잭션 안에서 다시 확인한다.
+                ShoppingListUiIntent.RequestFinish -> if (state.canFinish && state.canWrite && state.totalPurchasedCount > 0)
+                    state.copy(finishItemIds = state.items.filter { it.purchased }.map { it.id }.toSet(), operationError = null) else state
                 ShoppingListUiIntent.CancelFinish -> state.copy(finishItemIds = null)
                 is ShoppingListUiIntent.QuickNameChanged -> state.copy(quickNameInput = intent.value, quickNameError = null, duplicateItemId = null)
                 is ShoppingListUiIntent.QuickCategoryChanged -> if (state.acceptsCategory(intent.category)) state.copy(quickCategory = intent.category) else state
@@ -178,7 +212,8 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
                             pendingCompletion = null
                             _uiState.update { it.copy(operationError = initialized.error.toUi()) }
                         }
-                        _uiState.update { it.copy(isLoading = false, loadError = initialized.error.toUi()) }
+                        _uiState.update { it.copy(isLoading = false, loadError = initialized.error.toUi(),
+                        finishItemIds = if (initialized.error == AppError.Shopping(ShoppingFailure.NothingToFinish)) null else it.finishItemIds) }
                         val retryable = (initialized.error as? AppError.Remote)?.reason in setOf(RemoteFailure.Network, RemoteFailure.Unavailable, RemoteFailure.RateLimited) ||
                             initialized.error == AppError.Shopping(ShoppingFailure.SavedRefreshFailed)
                         if (retryable && visibleScreens.isNotEmpty()) {
@@ -203,7 +238,32 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
                     is AppResult.Success -> state.withList(result.data).let { current -> reload?.let(current::openEditor) ?: current }
                     is AppResult.Failure -> state.copy(isLoading = false, loadError = result.error.toUi())
                 } }
-                if (result is AppResult.Success) reload = null
+                if (result is AppResult.Success) {
+                    reload = null
+                    val state = _uiState.value
+                    if (historyScreens.isNotEmpty() && state.canFinish && historyVersion != (state.scope to state.tripCount)) loadHistory(reset = true)
+                }
+            }
+        }
+    }
+
+    private fun loadHistory(reset: Boolean) {
+        val state = _uiState.value
+        if (historyScreens.isEmpty() || !state.canFinish || (!reset && historyJob?.isActive == true)) return
+        val scope = state.scope
+        val before = if (reset) null else state.historyNext ?: return
+        historyVersion = scope to state.tripCount
+        historyJob?.cancel()
+        _uiState.update { it.copy(historyLoading = true, historyError = null) }
+        historyJob = viewModelScope.launch {
+            when (val result = repository.loadHistory(scope, before)) {
+                is AppResult.Failure -> if (_uiState.value.scope == scope) _uiState.update {
+                    it.copy(historyLoading = false, historyError = result.error.toUi())
+                }
+                is AppResult.Success -> if (_uiState.value.scope == scope) _uiState.update {
+                    it.copy(trips = if (reset) result.data.trips else (it.trips + result.data.trips).distinctBy { trip -> trip.id },
+                        historyNext = result.data.next, historyLoading = false, historyError = null)
+                }
             }
         }
     }
@@ -267,6 +327,7 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
                     is AppResult.Failure -> {
                         if (result.error == AppError.Shopping(ShoppingFailure.PendingWrite)) pendingCompletion = onSuccess
                         _uiState.update { it.copy(isSaving = false, operationError = result.error.toUi(),
+                            finishItemIds = if (result.error == AppError.Shopping(ShoppingFailure.NothingToFinish)) null else it.finishItemIds,
                             categoryToDelete = if (result.error == AppError.Shopping(ShoppingFailure.CategoryUsageChanged) || result.error == AppError.Conflict) null else it.categoryToDelete) }
                     }
                 }
@@ -284,7 +345,8 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
 /** 조회 갱신은 입력 초안을 보존하고 사라진 참조·필터만 정리한다. */
 private fun ShoppingListUiState.withList(list: ShoppingList): ShoppingListUiState {
     if (scope != list.scope) return copy(items = list.items, categories = list.categories, scope = list.scope, connection = list.connection,
-        scopeChanged = true, categoriesInitialized = true, isLoading = false, loadError = null, operationError = null,
+        scopeChanged = true, canFinish = list.canFinish, tripCount = list.tripCount, trips = emptyList(), historyNext = null,
+        historyError = null, historyLoading = false, categoriesInitialized = true, isLoading = false, loadError = null, operationError = null,
         quickNameInput = "", quickNameError = null, quickCategory = null, categoryFilter = ShoppingCategoryFilter.All,
         editor = null, categoryEditor = null, categoryToDelete = null, deleteCategoryRevision = null, deleteCategoryUsage = null, duplicateItemId = null)
     val ids = list.categories.map { it.category }.toSet()
@@ -292,7 +354,7 @@ private fun ShoppingListUiState.withList(list: ShoppingList): ShoppingListUiStat
     val deletionChanged = !isSaving && operationError != ShoppingStorageError.PENDING_WRITE && categoryToDelete != null &&
         ((list.items.count { it.category == categoryToDelete } != deleteCategoryUsage) ||
             list.categories.find { it.category == categoryToDelete }?.revision != deleteCategoryRevision)
-    return copy(items = list.items, categories = list.categories, connection = list.connection,
+    return copy(items = list.items, categories = list.categories, connection = list.connection, canFinish = list.canFinish, tripCount = list.tripCount,
         operationError = if (deletionChanged) ShoppingStorageError.CATEGORY_USAGE_CHANGED else operationError, categoriesInitialized = true, isLoading = false, loadError = null,
         quickCategory = quickCategory?.takeIf { it in ids },
         categoryFilter = if ((categoryFilter as? ShoppingCategoryFilter.Category)?.value?.let { it !in ids } == true) ShoppingCategoryFilter.All else categoryFilter,
@@ -322,6 +384,7 @@ private fun AppError.toUi() = when (this) {
         RemoteFailure.Configuration -> ShoppingStorageError.CONFIGURATION
     }
     is AppError.Shopping -> when (reason) {
+        ShoppingFailure.NothingToFinish -> ShoppingStorageError.NOTHING_TO_FINISH
         ShoppingFailure.ScopeChanged -> ShoppingStorageError.SCOPE_CHANGED
         ShoppingFailure.CategoryUsageChanged -> ShoppingStorageError.CATEGORY_USAGE_CHANGED
         ShoppingFailure.PendingWrite -> ShoppingStorageError.PENDING_WRITE

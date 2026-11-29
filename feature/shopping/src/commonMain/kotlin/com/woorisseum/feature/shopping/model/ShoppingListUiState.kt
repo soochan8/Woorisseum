@@ -26,6 +26,10 @@ data class ShoppingListUiState(
     val deleteCategoryRevision: Long? = null,
     val deleteCategoryUsage: Int? = null,
     val trips: List<ShoppingTrip> = emptyList(),
+    val tripCount: Long = 0,
+    val historyNext: com.woorisseum.core.domain.shopping.ShoppingHistoryCursor? = null,
+    val historyLoading: Boolean = false,
+    val historyError: ShoppingStorageError? = null,
     val finishItemIds: Set<String>? = null,
     val quickNameInput: String = "",
     val quickCategory: ShoppingCategory? = null,
@@ -72,11 +76,16 @@ data class ShoppingCategoryEditorUiState(
 
 enum class ShoppingStorageError { STORAGE, NOT_FOUND, CONFLICT, INVALID_INPUT, NETWORK, AUTHENTICATION, PERMISSION, RATE_LIMITED,
     UNAVAILABLE, INVALID_RESPONSE, CONFIGURATION, SCOPE_CHANGED, CATEGORY_USAGE_CHANGED,
-    PENDING_WRITE, SAVED_REFRESH_FAILED, DUPLICATE_NAME, INITIALIZATION }
+    PENDING_WRITE, SAVED_REFRESH_FAILED, DUPLICATE_NAME, INITIALIZATION, NOTHING_TO_FINISH }
 
 sealed interface ShoppingListUiIntent {
-    data class ScreenVisible(val lease: String) : ShoppingListUiIntent
+    data class ScreenVisible(val lease: String, val showPresence: Boolean = true) : ShoppingListUiIntent
     data class ScreenHidden(val lease: String) : ShoppingListUiIntent
+    data class HistoryEntered(val lease: String) : ShoppingListUiIntent
+    data class HistoryExited(val lease: String) : ShoppingListUiIntent
+    data object RefreshHistory : ShoppingListUiIntent
+    data object LoadMoreHistory : ShoppingListUiIntent
+    data object RetryHistory : ShoppingListUiIntent
     data object Retry : ShoppingListUiIntent
     data object DismissStorageError : ShoppingListUiIntent
     data object ReloadEditor : ShoppingListUiIntent

@@ -39,6 +39,7 @@ internal fun ShoppingRefreshButton(state: ShoppingListUiState, onIntent: (Shoppi
 @Composable
 internal fun ShoppingOperationError(error: ShoppingStorageError) {
     Text(stringResource(when (error) {
+        ShoppingStorageError.NOTHING_TO_FINISH -> Res.string.shopping_nothing_to_finish
         ShoppingStorageError.STORAGE -> Res.string.shopping_save_error
         ShoppingStorageError.NOT_FOUND -> Res.string.shopping_not_found
         ShoppingStorageError.CONFLICT -> Res.string.shopping_conflict

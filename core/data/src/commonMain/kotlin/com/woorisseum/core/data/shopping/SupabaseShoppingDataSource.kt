@@ -3,7 +3,7 @@ package com.woorisseum.core.data.shopping
 import com.woorisseum.core.data.remote.toRemoteError
 import com.woorisseum.core.domain.auth.SessionRepository
 import com.woorisseum.core.domain.common.*
-import com.woorisseum.core.domain.shopping.ShoppingScope
+import com.woorisseum.core.domain.shopping.*
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.exceptions.RestException
@@ -15,7 +15,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 
 internal enum class ShoppingOperation(val rpc: String) {
-    INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
+    FINISH("finish_shared_shopping_v1"), INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
     UPDATE_ITEM("update_shared_shopping_item_v1"), SET_PURCHASED("set_shared_shopping_purchased_v1"),
     DELETE_ITEM("delete_shared_shopping_item_v1"), ADD_CATEGORY("add_shared_shopping_category_v1"),
     RENAME_CATEGORY("rename_shared_shopping_category_v1"), DELETE_CATEGORY("delete_shared_shopping_category_v1"),
@@ -32,6 +32,15 @@ internal class SupabaseShoppingDataSource(private val client: SupabaseClient, pr
     suspend fun load(scope: ShoppingScope.Shared): AppResult<RemoteShoppingList> = request {
         client.postgrest.rpc("get_shared_shopping_list_v1", buildJsonObject { put("p_household_id", scope.householdId) })
             .decodeAs<ShoppingEnvelope<ShoppingSnapshotDto>>().result { it.toDomain(scope) }
+    }
+    suspend fun history(scope: ShoppingScope.Shared, before: ShoppingHistoryCursor?, limit: Int): AppResult<ShoppingHistoryPage> = request {
+        if (limit !in 1..50) return@request AppResult.Failure(AppError.InvalidInput)
+        client.postgrest.rpc("get_shared_shopping_history_v1", buildJsonObject {
+            put("p_household_id", scope.householdId)
+            put("p_before_at", before?.completedAt?.toString()?.let(::JsonPrimitive) ?: JsonNull)
+            put("p_before_id", before?.id?.let(::JsonPrimitive) ?: JsonNull)
+            put("p_limit", limit)
+        }).decodeAs<ShoppingEnvelope<ShoppingHistoryDto>>().result { it.toDomain(scope, before, limit) }
     }
     suspend fun execute(command: ShoppingCommand): AppResult<Unit> = request {
         val input = JsonObject(command.arguments + mapOf("p_household_id" to JsonPrimitive(command.scope.householdId),
@@ -60,6 +69,8 @@ private fun <T,R> ShoppingEnvelope<T>.result(mapper: (T) -> R): AppResult<R> {
     checkShoppingResponse(if (ok) data != null && error == null else data == null && error != null)
     if (ok) return AppResult.Success(mapper(data ?: throw InvalidShoppingResponse()))
     val failure = when (error?.code) {
+        "NOTHING_TO_FINISH" -> AppError.Shopping(ShoppingFailure.NothingToFinish)
+        "REQUEST_ID_REUSED" -> AppError.Conflict
         "HOUSEHOLD_UNAVAILABLE" -> AppError.Shopping(ShoppingFailure.ScopeChanged)
         "LIST_NOT_INITIALIZED" -> AppError.Shopping(ShoppingFailure.InitializationRequired)
         "INITIALIZATION_CONFLICT" -> AppError.Shopping(ShoppingFailure.InitializationConflict)

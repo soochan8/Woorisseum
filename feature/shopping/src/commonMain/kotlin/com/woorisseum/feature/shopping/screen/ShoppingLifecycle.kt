@@ -9,10 +9,14 @@ import kotlin.uuid.Uuid
 
 /** 같은 ViewModel을 쓰는 목록·분류 화면의 전환 순서와 무관하게 마지막 화면이 가려지면 구독을 멈춘다. */
 @Composable
-internal fun ObserveShoppingLifecycle(viewModel: ShoppingListViewModel) {
+internal fun ObserveShoppingLifecycle(viewModel: ShoppingListViewModel, history: Boolean = false) {
     val lease = remember { Uuid.random().toString() }
-    LifecycleResumeEffect(viewModel) {
-        viewModel.onIntent(ShoppingListUiIntent.ScreenVisible(lease))
-        onPauseOrDispose { viewModel.onIntent(ShoppingListUiIntent.ScreenHidden(lease)) }
+    LifecycleResumeEffect(viewModel, history) {
+        viewModel.onIntent(ShoppingListUiIntent.ScreenVisible(lease, showPresence = !history))
+        if (history) viewModel.onIntent(ShoppingListUiIntent.HistoryEntered(lease))
+        onPauseOrDispose {
+            if (history) viewModel.onIntent(ShoppingListUiIntent.HistoryExited(lease))
+            viewModel.onIntent(ShoppingListUiIntent.ScreenHidden(lease))
+        }
     }
 }

@@ -87,7 +87,7 @@ fun ShoppingListScreen(
             navigationIcon = { if (showBackButton) WoorisseumTextButton(onClick = onBack) { Text(stringResource(Res.string.shopping_back)) } },
             actions = {
                 WoorisseumTextButton(onClick = { hideKeyboard(); onOpenHistory() }) {
-                    Text(stringResource(Res.string.shopping_history_count, state.trips.size))
+                    Text(stringResource(Res.string.shopping_history_count, state.tripCount))
                 }
             }) },
         bottomBar = {

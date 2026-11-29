@@ -31,3 +31,7 @@ fun completeShopping(
     return ShoppingCompletion(ShoppingTrip(tripId, completedAt, completed,
         categoryNames.filterKeys { category -> completed.any { it.category == category } }), remaining)
 }
+
+/** 날짜·ID를 함께 사용해 같은 시각의 기록도 빠뜨리지 않고 조회한다. */
+data class ShoppingHistoryCursor(val completedAt: Instant, val id: String)
+data class ShoppingHistoryPage(val trips: List<ShoppingTrip>, val next: ShoppingHistoryCursor?)

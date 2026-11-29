@@ -29,4 +29,4 @@ enum class InvitationFailure {
 }
 
 /** 장보기 저장 경계에서 사용자가 복구해야 하는 업무 실패다. */
-enum class ShoppingFailure { ScopeChanged, CategoryUsageChanged, PendingWrite, SavedRefreshFailed, DuplicateName, InitializationRequired, InitializationConflict }
+enum class ShoppingFailure { NothingToFinish, ScopeChanged, CategoryUsageChanged, PendingWrite, SavedRefreshFailed, DuplicateName, InitializationRequired, InitializationConflict }

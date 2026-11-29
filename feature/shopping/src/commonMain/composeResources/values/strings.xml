@@ -45,11 +45,11 @@
     <string name="shopping_category_empty">이 카테고리에 담긴 항목이 없어요</string>
     <string name="shopping_finish_count">장보기 마치기 · %1$d개</string>
     <string name="shopping_finish_title">장보기를 마칠까요?</string>
-    <string name="shopping_finish_description">카테고리와 관계없이 구매 완료한 %1$d개 항목을 기록으로 옮겨요. 나머지 %2$d개 항목은 목록에 남아요.</string>
+    <string name="shopping_finish_description">확인한 항목 중 구매 완료한 %1$d개를 기록으로 옮겨요. 나머지 %2$d개 항목은 목록에 남아요.</string>
     <string name="shopping_finish">마치기</string>
     <string name="shopping_history_count">기록 %1$d</string>
     <string name="shopping_history_title">장보기 기록</string>
-    <string name="shopping_history_notice">장보기 완료 기록 저장은 준비 중이에요.</string>
+    <string name="shopping_history_notice">완료 당시 물품과 분류를 보관해요. 지출 내역은 자동으로 생성하지 않아요.</string>
     <string name="shopping_history_empty">아직 마친 장보기가 없어요</string>
     <string name="shopping_history_date">%1$d년 %2$d월 %3$d일 장보기 · %4$s:%5$s</string>
     <string name="shopping_history_item_count">구매한 물건 %1$d개</string>
@@ -116,4 +116,7 @@
     <string name="shopping_emoji_frog">🐸</string>
     <string name="shopping_emoji_penguin">🐧</string>
     <string name="shopping_presence_editing_description">%1$s님이 여기에서 편집 중이에요.</string>
+    <string name="shopping_nothing_to_finish">완료할 물품이 없어요. 상대방이 이미 마쳤거나 구매 상태가 바뀌었을 수 있어요.</string>
+    <string name="shopping_refresh_history">새로고침</string>
+    <string name="shopping_more_history">이전 기록 더 보기</string>
 </resources>
