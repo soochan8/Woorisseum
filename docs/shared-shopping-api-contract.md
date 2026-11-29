@@ -159,3 +159,8 @@ Android·iOS Simulator 프레임워크·서명된 Xcode 앱 빌드와 moduleRule
 - 에뮬레이터의 Wi-Fi·모바일 데이터를 끈 동안 상대방이 추가한 항목이 네트워크 복구 후 자동으로 조회되었다.
 
 임시 사용자 초기 네트워크 비활성화와 화면 밖 항목을 찾지 못한 자동 조작 문제는 환경·스크롤을 조정하여 확인했다. 위 기능 검증에서 앱 오류는 발견하지 못했다. iOS에서 두 기기 간 UI 자동 조작까지 검증한 것은 아니다. 디스크 outbox·오프라인 공유 캐시·편집자 Presence는 이번 범위가 아니다.
+
+
+## 완료 기록 후속 계약
+
+[장보기 마치기·완료 기록](shared-shopping-completion.md)에 5차 SQL, 원자적 완료, 기록 페이지 조회와 개인 Room v5 연결을 정리한다. 현재 목록 API에는 `completion_available`, `trip_count`를 추가하며 기존 필드는 유지한다.
