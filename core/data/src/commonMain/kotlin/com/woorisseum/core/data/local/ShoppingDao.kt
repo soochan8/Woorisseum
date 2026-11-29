@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 internal interface ShoppingDao {
     // 세 테이블의 변경을 감지한 뒤 Repository의 읽기 트랜잭션에서 일관된 목록을 읽는다.
-    @Query("SELECT 'category:' || id || ':' || revision || ':' || position AS token FROM shopping_categories UNION ALL SELECT 'item:' || id || ':' || revision || ':' || purchased FROM shopping_items UNION ALL SELECT 'settings:' || id FROM shopping_settings ORDER BY token")
+    @Query("SELECT 'category:' || id || ':' || revision || ':' || position AS token FROM shopping_categories UNION ALL SELECT 'item:' || id || ':' || revision || ':' || purchased FROM shopping_items UNION ALL SELECT 'settings:' || id FROM shopping_settings UNION ALL SELECT 'trip:' || id FROM shopping_trips ORDER BY token")
     fun observeChanges(): Flow<List<String>>
     @Query("SELECT * FROM shopping_categories ORDER BY position, id")
     suspend fun categories(): List<ShoppingCategoryEntity>

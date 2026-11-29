@@ -1,0 +1,16 @@
+package com.woorisseum.core.data.local
+
+import androidx.room3.Entity
+import androidx.room3.ForeignKey
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
+
+@Entity(tableName = "shopping_trips", indices = [Index(value = ["completedAt", "id"])])
+internal data class ShoppingTripEntity(@PrimaryKey val id: String, val completedAt: Long)
+
+/** 현재 물품·카테고리와 FK를 연결하지 않아 나중의 변경·삭제와 독립적으로 보존한다. */
+@Entity(tableName = "shopping_trip_items", primaryKeys = ["tripId", "itemId"],
+    indices = [Index(value = ["itemId"], unique = true), Index(value = ["tripId", "position", "itemId"])],
+    foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class, parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
+internal data class ShoppingTripItemEntity(val tripId: String, val itemId: String, val position: Long,
+    val name: String, val quantity: String?, val memo: String?, val categoryId: String?, val categoryName: String?)
