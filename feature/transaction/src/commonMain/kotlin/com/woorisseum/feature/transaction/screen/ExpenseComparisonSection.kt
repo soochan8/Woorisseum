@@ -47,14 +47,24 @@ import kotlin.math.roundToInt
 
 /** 월 전체 비교 영역이다. 사용자별 정보가 없으면 이모지 후보를 소개하고 실제 금액을 만들지 않는다. */
 @Composable
-internal fun ExpenseComparisonSection(comparison: ExpenseComparisonUiModel?, modifier: Modifier = Modifier) {
+internal fun ExpenseComparisonSection(comparison: ExpenseComparisonUiModel?, modifier: Modifier = Modifier, overflow: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(horizontal = WoorisseumSpacing.screenHorizontal)
         .padding(top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(Res.string.expense_comparison_title), style = MaterialTheme.typography.titleMedium)
-        if (comparison == null) {
+        if (overflow) {
+            Text(stringResource(Res.string.expense_comparison_overflow), style = MaterialTheme.typography.bodySmall)
+        } else if (comparison == null) {
             BouncingEmojiPrompt()
         } else {
-            ExpenseComparisonChart(comparison)
+            val missingName = stringResource(Res.string.expense_spender_profile_missing)
+            ExpenseComparisonChart(comparison.copy(
+                first = comparison.first.copy(name = comparison.first.name.ifBlank { missingName }),
+                second = comparison.second.copy(name = comparison.second.name.ifBlank { missingName })))
+            Text(stringResource(Res.string.expense_comparison_local), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (comparison.excludedCount > 0) Text(stringResource(Res.string.expense_comparison_excluded,
+                comparison.excludedCount, comparison.excludedAmountText?.let { stringResource(Res.string.expense_amount_won, it) } ?: stringResource(Res.string.expense_total_overflow)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -1,4 +1,11 @@
 package com.woorisseum.core.domain.transaction.card
 
-/** 결제 연동 정보 없이 별칭과 카드사만 관리한다. 동명 카드도 ID로 구분한다. */
-data class RegisteredCard(val id: String, val alias: String, val issuer: String)
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
+
+enum class CardKind { CREDIT, DEBIT }
+
+/** 소유자는 사용자 ID로 구분한다. 기존 카드의 미설정 정보는 임의로 추정하지 않는다. */
+data class RegisteredCard(
+    val id: String, val alias: String, val issuer: String,
+    val owner: ExpenseSpender? = null, val kind: CardKind? = null,
+)

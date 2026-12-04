@@ -1,6 +1,8 @@
 package com.woorisseum.feature.transaction.card
 
 import com.woorisseum.core.domain.transaction.card.RegisteredCard
+import com.woorisseum.core.domain.transaction.card.CardKind
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 
 data class CardListUiState(
     val cards: List<RegisteredCard> = emptyList(),
@@ -33,9 +35,19 @@ data class CardEditorUiState(
     val saveFailed: Boolean = false,
     val saved: Boolean = false,
     val loadFailed: Boolean = false,
+    val owner: ExpenseSpender? = null,
+    val kind: CardKind? = null,
+    val availableOwners: List<ExpenseSpender> = emptyList(),
+    val ownersLoading: Boolean = false,
+    val ownersFailed: Boolean = false,
+    val ownerRequired: Boolean = false,
+    val kindRequired: Boolean = false,
 )
 
 sealed interface CardEditorUiIntent {
+    data class OwnerSelected(val userId: String) : CardEditorUiIntent
+    data class KindSelected(val kind: CardKind) : CardEditorUiIntent
+    data object RetryOwners : CardEditorUiIntent
     data class AliasChanged(val value: String) : CardEditorUiIntent
     data class IssuerChanged(val value: String) : CardEditorUiIntent
     data object Retry : CardEditorUiIntent

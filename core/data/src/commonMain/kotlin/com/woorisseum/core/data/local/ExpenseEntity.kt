@@ -19,4 +19,7 @@ internal data class ExpenseEntity(
     val memo: String?,
     // 전체 수정 시 오래된 초안의 덮어쓰기를 감지할 로컬 버전이다.
     val revision: Long = 0,
+    val spenderId: String? = null,
+    val spenderName: String? = null,
+    val spenderEmoji: String? = null,
 )

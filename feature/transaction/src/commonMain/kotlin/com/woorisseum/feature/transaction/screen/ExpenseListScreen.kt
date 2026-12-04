@@ -98,7 +98,7 @@ fun ExpenseListScreen(
                     requestFocus = requestSearchFocus, onFocusRequested = { requestSearchFocus = false })
             }
             if (!state.isSearchOpen) item(key = "comparison", contentType = "comparison") {
-                ExpenseComparisonSection(state.comparison)
+                ExpenseComparisonSection(state.comparison, overflow = state.comparisonOverflow)
             }
             item(key = "categories", contentType = "filters") {
                 ExpenseCategoryTabs(state.filters.category) { onIntent(ExpenseListUiIntent.SelectCategory(it)) }
@@ -300,6 +300,8 @@ private fun ExpenseRow(expense: ExpenseItemUiModel, onClick: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(spenderLabel(expense.spender), Modifier.padding(top = 3.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             expense.memo?.takeIf { it.isNotBlank() }?.let { memo ->
                 Text(memo, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

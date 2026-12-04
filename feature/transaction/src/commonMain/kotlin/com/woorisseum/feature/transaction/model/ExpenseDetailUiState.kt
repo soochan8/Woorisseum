@@ -1,5 +1,6 @@
 package com.woorisseum.feature.transaction.model
 
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
 import kotlinx.datetime.LocalDate
@@ -17,6 +18,7 @@ data class ExpenseDetailUiModel(
     val category: ExpenseCategory,
     val paymentMethod: PaymentMethod,
     val memo: String?,
+    val spender: ExpenseSpender? = null,
 )
 
 sealed interface ExpenseDetailUiIntent {

@@ -2,6 +2,9 @@ package com.woorisseum.feature.transaction.card
 
 import com.woorisseum.core.designsystem.component.WoorisseumTopAppBar
 import com.woorisseum.core.designsystem.component.WoorisseumTextButton
+import com.woorisseum.core.domain.transaction.card.CardKind
+import com.woorisseum.feature.transaction.screen.spenderLabel
+import com.woorisseum.core.designsystem.component.WoorisseumFilterChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -78,7 +81,12 @@ fun CardListScreen(
                     ) {
                         ListItem(
                             headlineContent = { Text(card.alias) },
-                            supportingContent = { Text(card.issuer) },
+                            supportingContent = {
+                                Column {
+                                    Text(card.issuer)
+                                    Text(stringResource(Res.string.card_metadata, cardKindLabel(card.kind), card.owner?.let { spenderLabel(it) } ?: stringResource(Res.string.card_owner_unset)))
+                                }
+                            },
                             trailingContent = { Text(stringResource(Res.string.card_edit_action)) },
                             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                             modifier = Modifier.clickable(enabled = state.deletingCardId == null) {
@@ -111,7 +119,7 @@ fun CardEditorScreen(
             focus.clearFocus()
             keyboard?.hide()
             onIntent(CardEditorUiIntent.Save)
-        }, enabled = !state.isLoading && !state.notFound && !state.loadFailed && !state.isSaving && !state.saved,
+        }, enabled = !state.isLoading && !state.notFound && !state.loadFailed && !state.isSaving && !state.saved && !state.ownersLoading,
         modifier = modifier,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -127,6 +135,36 @@ fun CardEditorScreen(
                     CardTextField(state.issuer, { onIntent(CardEditorUiIntent.IssuerChanged(it)) },
                         stringResource(Res.string.card_issuer_label), stringResource(Res.string.card_issuer_example),
                         state.issuerRequired, !state.isSaving && !state.saved, ImeAction.Done)
+                    Text(stringResource(Res.string.card_kind_label), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CardKind.entries.forEach { kind ->
+                            WoorisseumFilterChip(selected = state.kind == kind, enabled = !state.isSaving && !state.saved,
+                                onClick = { onIntent(CardEditorUiIntent.KindSelected(kind)) }, label = { Text(cardKindLabel(kind)) })
+                        }
+                    }
+                    if (state.kindRequired) Text(stringResource(Res.string.card_kind_required), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.card_owner_label), style = MaterialTheme.typography.labelLarge)
+                    if (state.ownersLoading) CircularProgressIndicator()
+                    else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.availableOwners.forEach { owner ->
+                                WoorisseumFilterChip(selected = state.owner?.userId == owner.userId,
+                                    enabled = !state.isSaving && !state.saved,
+                                    onClick = { onIntent(CardEditorUiIntent.OwnerSelected(owner.userId)) },
+                                    label = { Text(spenderLabel(owner)) })
+                            }
+                        }
+                        if (state.owner == null) Text(stringResource(Res.string.card_owner_unset), style = MaterialTheme.typography.bodySmall)
+                        if (state.ownersFailed) {
+                            Text(stringResource(Res.string.card_owners_failed), style = MaterialTheme.typography.bodySmall)
+                            WoorisseumTextButton(enabled = !state.isSaving, onClick = { onIntent(CardEditorUiIntent.RetryOwners) }) {
+                                Text(stringResource(Res.string.card_retry))
+                            }
+                        }
+                    }
+                    if (state.ownerRequired) Text(stringResource(Res.string.card_owner_required), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.card_owner_policy), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.saveFailed) {
                         Text(stringResource(Res.string.card_save_failed), color = MaterialTheme.colorScheme.error)
                     }
@@ -179,3 +217,10 @@ private fun CardLoadFailure(onRetry: () -> Unit) {
         WoorisseumTextButton(onClick = onRetry) { Text(stringResource(Res.string.card_retry)) }
     }
 }
+
+@Composable
+private fun cardKindLabel(kind: CardKind?): String = stringResource(when (kind) {
+    CardKind.CREDIT -> Res.string.card_kind_credit
+    CardKind.DEBIT -> Res.string.card_kind_debit
+    null -> Res.string.card_kind_unset
+})

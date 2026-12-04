@@ -18,16 +18,16 @@ import org.koin.dsl.module
 /** 기능의 객체 생성 방법을 정의하고, 앱 전체 조립은 shared에 맡긴다. */
 val transactionModule = module {
     viewModel { CardListViewModel(repository = get()) }
-    viewModel { parameters -> CardEditorViewModel(repository = get(), cardId = parameters.getOrNull<String>()) }
+    viewModel { parameters -> CardEditorViewModel(repository = get(), cardId = parameters.getOrNull<String>(), sessionRepository = get(), householdRepository = get()) }
     viewModel { parameters -> FixedExpenseListViewModel(initialMonth = parameters.get<YearMonth>(), calculateMonthly = get(), repository = get()) }
     viewModel { parameters -> FixedExpenseEditorViewModel(initialMonth = parameters.get<YearMonth>(), planId = parameters.getOrNull<String>(), repository = get()) }
     viewModel { parameters -> ExpenseDetailViewModel(expenseId = parameters.get<String>(), repository = get()) }
-    viewModel { parameters -> ExpenseEditViewModel(expenseId = parameters.get<String>(), cardRepository = get(), repository = get()) }
+    viewModel { parameters -> ExpenseEditViewModel(expenseId = parameters.get<String>(), cardRepository = get(), repository = get(), sessionRepository = get(), householdRepository = get()) }
     viewModel {
-        ExpenseEntryViewModel(initialDate = Clock.System.todayIn(TimeZone.currentSystemDefault()), cardRepository = get(), repository = get())
+        ExpenseEntryViewModel(initialDate = Clock.System.todayIn(TimeZone.currentSystemDefault()), cardRepository = get(), repository = get(), sessionRepository = get(), householdRepository = get())
     }
     viewModel { parameters ->
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        ExpenseListViewModel(initialMonth = parameters.getOrNull<YearMonth>() ?: YearMonth(today.year, today.month), cardRepository = get(), repository = get())
+        ExpenseListViewModel(initialMonth = parameters.getOrNull<YearMonth>() ?: YearMonth(today.year, today.month), cardRepository = get(), repository = get(), sessionRepository = get(), householdRepository = get())
     }
 }

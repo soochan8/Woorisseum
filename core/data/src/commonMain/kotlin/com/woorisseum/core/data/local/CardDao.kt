@@ -18,8 +18,8 @@ internal interface CardDao {
     suspend fun insert(card: CardEntity)
 
     /** 내부 등록 순서는 바꾸지 않으며 삭제된 카드를 재생성하지 않는다. */
-    @Query("UPDATE cards SET alias = :alias, issuer = :issuer WHERE id = :id")
-    suspend fun update(id: String, alias: String, issuer: String): Int
+    @Query("UPDATE cards SET alias = :alias, issuer = :issuer, ownerId = :ownerId, ownerName = :ownerName, ownerEmoji = :ownerEmoji, kind = :kind WHERE id = :id")
+    suspend fun update(id: String, alias: String, issuer: String, ownerId: String?, ownerName: String?, ownerEmoji: String?, kind: String?): Int
 
     /** 지출 스냅샷은 건드리지 않는다. 없는 ID의 삭제는 멱등적이다. */
     @Query("DELETE FROM cards WHERE id = :id")

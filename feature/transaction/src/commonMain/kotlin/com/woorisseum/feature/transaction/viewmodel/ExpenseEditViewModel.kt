@@ -1,5 +1,7 @@
 package com.woorisseum.feature.transaction.viewmodel
 
+import com.woorisseum.core.domain.auth.SessionRepository
+import com.woorisseum.core.domain.household.HouseholdRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.common.AppResult
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 class ExpenseEditViewModel(
     private val expenseId: String, private val cardRepository: CardRepository,
     private val repository: ExpenseRepository,
+    private val sessionRepository: SessionRepository, private val householdRepository: HouseholdRepository,
 ) : ViewModel() {
     private var original: Expense? = null
     private var cards: List<RegisteredCard> = emptyList()
@@ -29,11 +32,24 @@ class ExpenseEditViewModel(
     private var cardObservation: Job? = null
     private var loading: Job? = null
 
-    init { observeCards(); loadExpense() }
+    private var people: ExpensePeople? = null
+    private var peopleLoading = false
+    init { observeCards(); loadExpense(); loadPeople() }
+
+    private fun loadPeople() {
+        if (peopleLoading) return
+        peopleLoading = true
+        viewModelScope.launch {
+            people = loadExpensePeople(sessionRepository, householdRepository)
+            peopleLoading = false
+            _uiState.update { state -> state.copy(form = state.form?.let(::presentForm)) }
+        }
+    }
 
     private fun originalForm() = original?.toFormUiState()
     private fun presentForm(form: ExpenseFormUiState) = form.withCards(cards, original?.paymentMethod as? PaymentMethod.Card)
         .copy(cardLoadFailed = cardsFailed)
+        .let { form -> people?.let { form.withPeople(it, defaultToSelf = false) } ?: form.copy(spenderLoading = true) }
 
     private fun observeCards() {
         cardObservation?.cancel()
@@ -72,6 +88,7 @@ class ExpenseEditViewModel(
             ExpenseEditUiIntent.Cancel -> viewModelScope.launch { _effects.emit(ExpenseEditUiEffect.NavigateBack) }
             is ExpenseEditUiIntent.FormChanged -> {
                 if (state.isLoading) return
+                if (intent.intent == ExpenseFormUiIntent.RetrySpenders) { loadPeople(); return }
                 if (intent.intent == ExpenseFormUiIntent.RetryCards) { observeCards(); return }
                 _uiState.update {
                     val form = it.form?.changed(intent.intent) ?: return@update it

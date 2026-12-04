@@ -45,6 +45,35 @@ internal fun ExpenseForm(
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         ExpenseAmountInput(state.amountInput, state.amountError, { onIntent(ExpenseFormUiIntent.AmountChanged(it)) }, enabled = enabled)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(Res.string.expense_spender_label), style = MaterialTheme.typography.labelLarge)
+            if (state.paymentMethod is PaymentMethod.Card) {
+                Text(spenderLabel(state.spender), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(Res.string.expense_card_owner_policy), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (state.cardOwnerMissing) Text(stringResource(Res.string.expense_card_owner_required),
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            } else if (state.spenderLoading) {
+                Text(stringResource(Res.string.expense_spender_loading), style = MaterialTheme.typography.bodySmall)
+            } else {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.availableSpenders.forEach { person ->
+                        WoorisseumFilterChip(enabled = enabled,
+                            selected = state.spender?.userId == person.userId,
+                            onClick = { onIntent(ExpenseFormUiIntent.SpenderSelected(person.userId)) },
+                            label = { Text(spenderLabel(person)) })
+                    }
+                }
+                if (state.spender == null) Text(stringResource(Res.string.expense_spender_unassigned),
+                    style = MaterialTheme.typography.bodySmall)
+                if (state.spenderLoadFailed) {
+                    Text(stringResource(Res.string.expense_spender_load_failed), style = MaterialTheme.typography.bodySmall)
+                    WoorisseumTextButton(enabled = enabled, onClick = { onIntent(ExpenseFormUiIntent.RetrySpenders) }) {
+                        Text(stringResource(Res.string.card_retry))
+                    }
+                }
+            }
+        }
         Column {
             Text(stringResource(Res.string.expense_date_label), style = MaterialTheme.typography.labelLarge)
             WoorisseumTextButton(onClick = { showDatePicker = true }, enabled = enabled) {

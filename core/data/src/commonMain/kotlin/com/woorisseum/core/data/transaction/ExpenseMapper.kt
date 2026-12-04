@@ -5,6 +5,8 @@ import com.woorisseum.core.domain.transaction.model.Expense
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
 import kotlinx.datetime.LocalDate
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
+import com.woorisseum.core.domain.household.ProfileEmoji
 
 /** enum 순서·표시명과 독립적인 저장 코드를 사용한다. */
 internal fun ExpenseCategory.toStorageCode(): String = when (this) {
@@ -25,6 +27,7 @@ internal fun Expense.toEntity(): ExpenseEntity {
         },
         cardId = card?.cardId, cardName = card?.name, cardIssuer = card?.issuer,
         memo = memo, revision = revision,
+        spenderId = spender?.userId, spenderName = spender?.name, spenderEmoji = spender?.emoji?.toExpenseStorageCode(),
     )
 }
 
@@ -48,8 +51,29 @@ internal fun ExpenseEntity.toDomain(): Expense {
     }
     val date = try { LocalDate.fromEpochDays(dateEpochDay) }
         catch (_: IllegalArgumentException) { throw InvalidExpenseRecord() }
-    return Expense(id, amount, date, merchant, category, paymentMethod, memo, revision)
+    if (spenderId == null && (spenderName != null || spenderEmoji != null)) throw InvalidExpenseRecord()
+    val spender = spenderId?.let { id ->
+        if (id.isBlank()) throw InvalidExpenseRecord()
+        val emoji = spenderEmoji?.let { code ->
+            ProfileEmoji.entries.firstOrNull { it.toExpenseStorageCode() == code } ?: throw InvalidExpenseRecord()
+        }
+        ExpenseSpender(id, spenderName, emoji)
+    }
+    val payment = (paymentMethod as? PaymentMethod.Card)?.copy(owner = spender) ?: paymentMethod
+    return Expense(id, amount, date, merchant, category, payment, memo, revision, spender)
 }
 
 /** 저장 형식을 도메인 타입으로 복원할 수 없을 때 쓰는 data 내부 오류다. */
 internal class InvalidExpenseRecord : IllegalStateException()
+
+/** 저장 코드는 enum 이름을 바꿔도 유지한다. */
+private fun ProfileEmoji.toExpenseStorageCode(): String = when (this) {
+    ProfileEmoji.Cat -> "Cat"
+    ProfileEmoji.Dog -> "Dog"
+    ProfileEmoji.Rabbit -> "Rabbit"
+    ProfileEmoji.Bear -> "Bear"
+    ProfileEmoji.Fox -> "Fox"
+    ProfileEmoji.Panda -> "Panda"
+    ProfileEmoji.Frog -> "Frog"
+    ProfileEmoji.Penguin -> "Penguin"
+}

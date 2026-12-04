@@ -1,5 +1,7 @@
 package com.woorisseum.feature.transaction.viewmodel
 
+import com.woorisseum.core.domain.auth.SessionRepository
+import com.woorisseum.core.domain.household.HouseholdRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.transaction.card.CardRepository
@@ -14,13 +16,30 @@ import com.woorisseum.core.domain.common.AppResult
 import kotlinx.datetime.LocalDate
 
 /** 입력 검증과 저장 상태를 소유하며 DB 반영이 끝난 뒤 성공을 남긴다. */
-class ExpenseEntryViewModel(initialDate: LocalDate, private val cardRepository: CardRepository, private val repository: ExpenseRepository) : ViewModel() {
-    private val _uiState = MutableStateFlow(ExpenseEntryUiState(ExpenseFormUiState(date = initialDate)))
+class ExpenseEntryViewModel(
+    initialDate: LocalDate,
+    private val cardRepository: CardRepository,
+    private val repository: ExpenseRepository,
+    private val sessionRepository: SessionRepository,
+    private val householdRepository: HouseholdRepository,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(ExpenseEntryUiState(ExpenseFormUiState(date = initialDate, spenderLoading = true)))
     val uiState = _uiState.asStateFlow()
 
     private var cardObservation: Job? = null
 
-    init { observeCards() }
+    private var peopleLoading = false
+    init { observeCards(); loadPeople() }
+    private fun loadPeople() {
+        if (peopleLoading) return
+        peopleLoading = true
+        _uiState.update { it.copy(form = it.form.copy(spenderLoading = true)) }
+        viewModelScope.launch {
+            val people = loadExpensePeople(sessionRepository, householdRepository)
+            _uiState.update { it.copy(form = it.form.withPeople(people, defaultToSelf = true)) }
+            peopleLoading = false
+        }
+    }
 
     private fun observeCards() {
         cardObservation?.cancel()
@@ -41,7 +60,8 @@ class ExpenseEntryViewModel(initialDate: LocalDate, private val cardRepository: 
         if (state.isSaving || state.saved) return
         when (intent) {
             is ExpenseEntryUiIntent.FormChanged -> {
-                if (intent.intent == ExpenseFormUiIntent.RetryCards) observeCards()
+                if (intent.intent == ExpenseFormUiIntent.RetrySpenders) loadPeople()
+                else if (intent.intent == ExpenseFormUiIntent.RetryCards) observeCards()
                 else _uiState.update { it.copy(form = it.form.changed(intent.intent), saveError = null) }
             }
             ExpenseEntryUiIntent.Submit -> {

@@ -21,4 +21,6 @@ data class Expense(
     val memo: String? = null,
     /** 저장 시 충돌 검사용 버전. 수정할 때 조회 당시 값을 그대로 전달한다. */
     val revision: Long = 0,
+    /** null은 기존 기록 또는 사용자 확인 실패로 아직 지정되지 않은 지출이다. */
+    val spender: ExpenseSpender? = null,
 )

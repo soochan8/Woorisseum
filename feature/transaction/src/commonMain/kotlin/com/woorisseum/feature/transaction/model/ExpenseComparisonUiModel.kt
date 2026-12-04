@@ -6,6 +6,8 @@ data class ExpenseComparisonUiModel(
     val second: ExpenseComparisonPersonUiModel,
     val maximumAmountText: String,
     val midpointAmountText: String,
+    val excludedCount: Int = 0,
+    val excludedAmountText: String? = null,
 )
 
 data class ExpenseComparisonPersonUiModel(

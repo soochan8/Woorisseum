@@ -11,4 +11,6 @@ data class NewExpense(
     val paymentMethod: PaymentMethod,
     /** 선택 입력 메모. 미입력은 null로 전달한다. */
     val memo: String? = null,
+    /** null은 기존 기록 또는 사용자 확인 실패로 아직 지정되지 않은 지출이다. */
+    val spender: ExpenseSpender? = null,
 )

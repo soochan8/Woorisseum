@@ -1,5 +1,6 @@
 package com.woorisseum.feature.transaction.model
 
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
 import kotlinx.datetime.LocalDate
@@ -8,8 +9,9 @@ import kotlinx.datetime.YearMonth
 /** 목록 화면이 그릴 값이다. 합계·필터·날짜별 그룹은 화면 바깥에서 준비한다. */
 data class ExpenseListUiState(
     val month: YearMonth,
-    // 사용자별 원본·프로필 연결 전에는 null이다. 임의로 기존 지출을 두 사람에게 배분하지 않는다.
+    // 두 구성원과 월별 원본이 확인됐을 때 집계한다. 미지정 지출을 임의로 배분하지 않는다.
     val comparison: ExpenseComparisonUiModel? = null,
+    val comparisonOverflow: Boolean = false,
     val isSearchOpen: Boolean = false,
     val searchQuery: String = "",
     val searchPeriod: ExpenseSearchPeriod = ExpenseSearchPeriod(),
@@ -47,4 +49,5 @@ data class ExpenseItemUiModel(
     val paymentMethodName: String,
     val memo: String? = null,
     val paymentMethod: PaymentMethod? = null,
+    val spender: ExpenseSpender? = null,
 )

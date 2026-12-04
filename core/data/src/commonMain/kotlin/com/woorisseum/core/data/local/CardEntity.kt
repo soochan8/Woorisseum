@@ -10,4 +10,8 @@ internal data class CardEntity(
     val id: String,
     val alias: String,
     val issuer: String,
+    val ownerId: String? = null,
+    val ownerName: String? = null,
+    val ownerEmoji: String? = null,
+    val kind: String? = null,
 )

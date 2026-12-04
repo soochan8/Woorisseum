@@ -47,7 +47,7 @@ fun ExpenseEditScreen(
         bottomBar = {
             WoorisseumBottomActionBar {
                 WoorisseumPrimaryButton(
-                    enabled = state.form != null && state.hasChanges && !state.isLoading && !state.isSaving && !state.saved &&
+                    enabled = state.form != null && state.form?.spenderLoading != true && state.hasChanges && !state.isLoading && !state.isSaving && !state.saved &&
                         state.loadError == null && state.saveError != ExpenseOperationError.CONFLICT && state.saveError != ExpenseOperationError.NOT_FOUND,
                     onClick = {
                         focusManager.clearFocus()

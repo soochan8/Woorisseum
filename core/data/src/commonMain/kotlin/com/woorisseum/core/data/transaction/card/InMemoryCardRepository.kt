@@ -2,6 +2,8 @@ package com.woorisseum.core.data.transaction.card
 
 import com.woorisseum.core.domain.common.AppError
 import com.woorisseum.core.domain.common.AppResult
+import com.woorisseum.core.domain.transaction.card.CardKind
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.card.CardRepository
 import com.woorisseum.core.domain.transaction.card.RegisteredCard
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,19 +19,19 @@ internal class InMemoryCardRepository : CardRepository {
 
     override fun observeCards() = cards.map { AppResult.Success(it) }
 
-    override suspend fun addCard(alias: String, issuer: String): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> = mutex.withLock {
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
-        val card = RegisteredCard("card-${nextId++}", alias, issuer)
+        val card = RegisteredCard("card-${nextId++}", alias, issuer, owner, kind)
         cards.value = cards.value + card
         AppResult.Success(card)
     }
 
-    override suspend fun updateCard(id: String, alias: String, issuer: String): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> = mutex.withLock {
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
         if (cards.value.none { it.id == id }) return@withLock AppResult.Failure(AppError.Storage)
-        val card = RegisteredCard(id, alias, issuer)
+        val card = RegisteredCard(id, alias, issuer, owner, kind)
         cards.value = cards.value.map { if (it.id == id) card else it }
         AppResult.Success(card)
     }

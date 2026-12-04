@@ -2,6 +2,9 @@ package com.woorisseum.core.data.transaction
 
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
+import com.woorisseum.core.data.transaction.card.toDomain
+import com.woorisseum.core.data.transaction.card.InvalidCardRecord
+import com.woorisseum.core.domain.transaction.model.spenderFor
 import com.woorisseum.core.data.local.ExpenseEntity
 import com.woorisseum.core.data.local.WoorisseumDatabase
 import com.woorisseum.core.domain.common.AppError
@@ -30,6 +33,12 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
             database.withWriteTransaction {
                 val payment = resolvePayment(input.paymentMethod)
                     ?: return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+                if (payment is PaymentMethod.Card && payment.owner == null) {
+                    return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+                }
+                if (payment is PaymentMethod.Card && input.spender?.userId != payment.owner?.userId) {
+                    return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+                }
                 val expense = input.toExpense(Uuid.random().toString(), payment, revision = 0)
                 dao.insert(expense.toEntity())
                 AppResult.Success(expense)
@@ -55,10 +64,18 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 }
                 val payment = resolvePayment(input.paymentMethod, original.paymentMethod)
                     ?: return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+                val sameHistoricalCard = payment is PaymentMethod.Card &&
+                    (original.paymentMethod as? PaymentMethod.Card)?.cardId == payment.cardId
+                if (payment is PaymentMethod.Card && !sameHistoricalCard && payment.owner == null) {
+                    return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+                }
+                if (payment is PaymentMethod.Card && input.spender?.userId != payment.owner?.userId) {
+                    return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+                }
                 val expense = input.toExpense(id, payment, expectedRevision + 1)
                 val row = expense.toEntity()
                 val changed = dao.update(row.id, expectedRevision, row.amount, row.dateEpochDay,
-                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo)
+                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji)
                 if (changed == 1) AppResult.Success(expense) else AppResult.Failure(AppError.Conflict)
             }
         }
@@ -96,26 +113,28 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private suspend fun resolvePayment(requested: PaymentMethod, original: PaymentMethod? = null): PaymentMethod? {
         if (requested !is PaymentMethod.Card) return requested
         if (original is PaymentMethod.Card && requested.cardId == original.cardId) return original
-        val card = database.cardDao().findById(requested.cardId) ?: return null
-        return PaymentMethod.Card(card.id, card.alias, card.issuer)
+        val card = database.cardDao().findById(requested.cardId)?.toDomain() ?: return null
+        return PaymentMethod.Card(card.id, card.alias, card.issuer, card.owner)
     }
 }
 
 private fun NewExpense.isValid(): Boolean {
     val payment = paymentMethod
-    return isValidExpenseAmount(amount) && (payment !is PaymentMethod.Card || payment.cardId.isNotBlank())
+    return (spender?.userId?.isNotBlank() != false) && isValidExpenseAmount(amount) && (payment !is PaymentMethod.Card || payment.cardId.isNotBlank())
 }
 
 private fun NewExpense.toExpense(id: String, payment: PaymentMethod, revision: Long) = Expense(
     id = id, amount = amount, date = date,
     merchant = merchant?.trim()?.takeIf { it.isNotEmpty() }, category = category,
-    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision,
+    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision, spender = payment.spenderFor(spender),
 )
 
 /** 예상 가능한 DB 오류만 변환하며 취소·프로그래밍 오류는 전파한다. */
 private suspend fun <T> storageResult(block: suspend () -> AppResult<T>): AppResult<T> = try {
     block()
 } catch (_: SQLiteException) {
+    AppResult.Failure(AppError.Storage)
+} catch (_: InvalidCardRecord) {
     AppResult.Failure(AppError.Storage)
 } catch (_: InvalidExpenseRecord) {
     AppResult.Failure(AppError.Storage)

@@ -1,5 +1,7 @@
 package com.woorisseum.feature.transaction.viewmodel
 
+import com.woorisseum.core.domain.auth.SessionRepository
+import com.woorisseum.core.domain.household.HouseholdRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.transaction.card.CardRepository
@@ -43,8 +45,11 @@ class ExpenseListViewModel(
     initialMonth: YearMonth,
     private val cardRepository: CardRepository,
     private val repository: ExpenseRepository,
+    private val sessionRepository: SessionRepository, private val householdRepository: HouseholdRepository,
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) },
 ) : ViewModel() {
+    private var people: ExpensePeople? = null
+    private var peopleLoading = false
     private var cached: Pair<ExpenseSearch, AppResult<List<Expense>>>? = null
     private fun query(state: ExpenseListUiState): ExpenseSearch = if (state.isSearchOpen) {
         ExpenseSearch(start = state.searchPeriod.range?.start, endInclusive = state.searchPeriod.range?.endInclusive)
@@ -53,10 +58,10 @@ class ExpenseListViewModel(
     private fun present(state: ExpenseListUiState): ExpenseListUiState {
         val result = cached?.takeIf { it.first == query(state) }?.second
         return when (result) {
-            null -> state.copy(isLoading = true, loadError = null, isExpenseSourceReady = false,
+            null -> state.copy(comparison = null, comparisonOverflow = false, isLoading = true, loadError = null, isExpenseSourceReady = false,
                 dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
-            is AppResult.Success -> state.withExpenseResults(result.data).copy(isLoading = false, loadError = null)
-            is AppResult.Failure -> state.copy(isLoading = false, loadError = result.error.toExpenseOperationError(),
+            is AppResult.Success -> state.withExpenseResults(result.data).withComparison(result.data, people?.members.orEmpty()).copy(isLoading = false, loadError = null)
+            is AppResult.Failure -> state.copy(comparison = null, comparisonOverflow = false, isLoading = false, loadError = result.error.toExpenseOperationError(),
                 isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
         }
     }
@@ -71,7 +76,17 @@ class ExpenseListViewModel(
 
     private var expenseObservation: Job? = null
 
-    init { observeCards(); observeExpenses() }
+    init { observeCards(); observeExpenses(); refreshPeople() }
+
+    fun refreshPeople() {
+        if (peopleLoading) return
+        peopleLoading = true
+        viewModelScope.launch {
+            people = loadExpensePeople(sessionRepository, householdRepository)
+            peopleLoading = false
+            _uiState.update(::present)
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeExpenses() {

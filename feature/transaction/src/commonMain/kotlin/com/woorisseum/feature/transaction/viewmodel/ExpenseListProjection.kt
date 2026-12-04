@@ -26,7 +26,7 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
             val dayTotal = items.totalOrNull()
             ExpenseDayUiModel(date, "", dayTotal?.amountText().orEmpty(), items.map { item ->
                 ExpenseItemUiModel(item.id, item.merchant.orEmpty(), item.amount.amountText(), item.category,
-                    paymentMethodName = "", memo = item.memo, paymentMethod = item.paymentMethod)
+                    paymentMethodName = "", spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)
             }, totalAmountOverflow = dayTotal == null)
         },
     )
@@ -43,4 +43,20 @@ private fun List<Expense>.totalOrNull(): Long? {
         total += amount
     }
     return total
+}
+
+/** 필터·검색 결과가 아닌 선택한 월 전체 원본으로 두 사용자 ID를 비교한다. */
+internal fun ExpenseListUiState.withComparison(expenses: List<Expense>, people: List<ExpenseSpender>): ExpenseListUiState {
+    if (isSearchOpen || people.size != 2) return copy(comparison = null, comparisonOverflow = false)
+    val monthItems = expenses.filter { it.date.year == month.year && it.date.month == month.month }
+    val summary = monthItems.spendingSummary(people.map { it.userId }.toSet())
+    val firstTotal = summary.totals[people[0].userId] ?: return copy(comparison = null, comparisonOverflow = true)
+    val secondTotal = summary.totals[people[1].userId] ?: return copy(comparison = null, comparisonOverflow = true)
+    val maximum = maxOf(firstTotal, secondTotal, 1_000L)
+    fun person(index: Int, total: Long) = ExpenseComparisonPersonUiModel(
+        people[index].name.orEmpty(), people[index].emoji.expenseGlyph(), total.amountText(),
+        (total.toDouble() / maximum.toDouble()).toFloat().coerceIn(0f, 1f))
+    return copy(comparisonOverflow = false, comparison = ExpenseComparisonUiModel(
+        person(0, firstTotal), person(1, secondTotal), maximum.amountText(), (maximum / 2).amountText(),
+        summary.excludedCount, summary.excludedTotal?.amountText()))
 }

@@ -1,9 +1,11 @@
 package com.woorisseum.feature.transaction.model
 
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
 import com.woorisseum.core.domain.transaction.model.isValidExpenseAmount
 import kotlinx.datetime.LocalDate
+import com.woorisseum.core.domain.transaction.model.spenderFor
 
 /** 등록·수정이 공유하는 입력값과 필드 검증 상태다. 저장 결과는 포함하지 않는다. */
 data class ExpenseFormUiState(
@@ -17,11 +19,23 @@ data class ExpenseFormUiState(
     val amountError: ExpenseAmountInputError? = null,
     val paymentMethodRequired: Boolean = false,
     val cardLoadFailed: Boolean = false,
+    val spender: ExpenseSpender? = null,
+    /** 현금·이체 선택으로 돌아갈 때 사용자의 수동 선택을 복원한다. */
+    val manualSpender: ExpenseSpender? = null,
+    val historicalCardId: String? = null,
+    val availableSpenders: List<ExpenseSpender> = emptyList(),
+    val spenderLoading: Boolean = false,
+    val spenderLoadFailed: Boolean = false,
 ) {
-    val hasErrors: Boolean get() = amountError != null || paymentMethodRequired
+    val cardOwnerMissing: Boolean get() = (paymentMethod as? PaymentMethod.Card)?.let {
+        it.owner == null && it.cardId != historicalCardId
+    } == true
+    val hasErrors: Boolean get() = amountError != null || paymentMethodRequired || spenderLoading || cardOwnerMissing
 }
 
 sealed interface ExpenseFormUiIntent {
+    data object RetrySpenders : ExpenseFormUiIntent
+    data class SpenderSelected(val userId: String) : ExpenseFormUiIntent
     data object RetryCards : ExpenseFormUiIntent
     data class AmountChanged(val value: String) : ExpenseFormUiIntent
     data class MerchantChanged(val value: String) : ExpenseFormUiIntent
@@ -33,6 +47,9 @@ sealed interface ExpenseFormUiIntent {
 
 /** 부수효과 없이 입력값만 전이한다. 제출·저장 정책은 각 ViewModel이 결정한다. */
 internal fun ExpenseFormUiState.changed(intent: ExpenseFormUiIntent): ExpenseFormUiState = when (intent) {
+    ExpenseFormUiIntent.RetrySpenders -> this
+    is ExpenseFormUiIntent.SpenderSelected -> availableSpenders.firstOrNull { it.userId == intent.userId }
+        ?.let { if (paymentMethod is PaymentMethod.Card) this else copy(spender = it, manualSpender = it) } ?: this
     ExpenseFormUiIntent.RetryCards -> this
     is ExpenseFormUiIntent.AmountChanged -> copy(
         amountInput = intent.value,
@@ -43,7 +60,9 @@ internal fun ExpenseFormUiState.changed(intent: ExpenseFormUiIntent): ExpenseFor
     is ExpenseFormUiIntent.DateChanged -> copy(date = intent.date)
     is ExpenseFormUiIntent.CategorySelected -> copy(category = intent.category)
     is ExpenseFormUiIntent.PaymentMethodSelected -> if (intent.paymentMethod in availablePaymentMethods) {
-        copy(paymentMethod = intent.paymentMethod, paymentMethodRequired = false)
+        val manual = if (paymentMethod is PaymentMethod.Card) manualSpender else spender
+        copy(paymentMethod = intent.paymentMethod, paymentMethodRequired = false,
+            manualSpender = manual, spender = intent.paymentMethod.spenderFor(manual))
     } else this
 }
 
@@ -66,5 +85,5 @@ enum class ExpenseAmountInputError { REQUIRED, INVALID_INTEGER, OUT_OF_RANGE, NO
 internal fun ExpenseFormUiState.toNewExpense() = com.woorisseum.core.domain.transaction.model.NewExpense(
     amount = requireNotNull(amountInput.toLongOrNull()), date = date,
     merchant = merchantInput.trim().takeIf { it.isNotEmpty() }, category = category,
-    paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
+    spender = paymentMethod?.spenderFor(spender), paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
 )

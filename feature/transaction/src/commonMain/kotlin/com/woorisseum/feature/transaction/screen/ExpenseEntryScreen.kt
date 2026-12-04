@@ -61,7 +61,7 @@ fun ExpenseEntryScreen(
                         keyboardController?.hide()
                         onIntent(ExpenseEntryUiIntent.Submit)
                     },
-                    enabled = !state.isSaving && !state.saved,
+                    enabled = !state.isSaving && !state.saved && !state.form.spenderLoading,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(if (state.isSaving) Res.string.expense_saving else Res.string.expense_save)) }
             }

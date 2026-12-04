@@ -11,5 +11,13 @@ sealed interface PaymentMethod {
         val cardId: String,
         val name: String,
         val issuer: String = "",
+        /** 결제 당시 소유자. 카드 관리 정보 변경과 독립적인 지출 귀속 스냅샷이다. */
+        val owner: ExpenseSpender? = null,
     ) : PaymentMethod
+}
+
+/** 카드 결제는 실제 입력자 대신 카드 소유자의 지출로 귀속한다. */
+fun PaymentMethod.spenderFor(manualSpender: ExpenseSpender?): ExpenseSpender? = when (this) {
+    is PaymentMethod.Card -> owner
+    PaymentMethod.Cash, PaymentMethod.BankTransfer -> manualSpender
 }

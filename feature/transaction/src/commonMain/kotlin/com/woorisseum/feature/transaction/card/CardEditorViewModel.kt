@@ -1,5 +1,8 @@
 package com.woorisseum.feature.transaction.card
 
+import com.woorisseum.core.domain.auth.SessionRepository
+import com.woorisseum.core.domain.household.HouseholdRepository
+import com.woorisseum.feature.transaction.viewmodel.loadExpensePeople
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.common.AppResult
@@ -7,11 +10,32 @@ import com.woorisseum.core.domain.transaction.card.CardRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
-class CardEditorViewModel(private val repository: CardRepository, private val cardId: String?) : ViewModel() {
-    private val _uiState = MutableStateFlow(CardEditorUiState(cardId = cardId, isLoading = cardId != null))
+class CardEditorViewModel(
+    private val repository: CardRepository, private val cardId: String?,
+    private val sessionRepository: SessionRepository, private val householdRepository: HouseholdRepository,
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(CardEditorUiState(cardId = cardId, isLoading = cardId != null, ownersLoading = true))
     val uiState = _uiState.asStateFlow()
 
-    init { loadCard() }
+    private var loadingOwners = false
+    init { loadCard(); loadOwners() }
+
+    private fun loadOwners() {
+        if (loadingOwners) return
+        loadingOwners = true
+        _uiState.update { it.copy(ownersLoading = true) }
+        viewModelScope.launch {
+            val people = loadExpensePeople(sessionRepository, householdRepository)
+            _uiState.update { state ->
+                val owner = state.owner ?: if (cardId == null) people.members.firstOrNull {
+                    it.userId == people.currentUserId
+                } else null
+                state.copy(owner = owner, availableOwners = (people.members + listOfNotNull(owner)).distinctBy { it.userId },
+                    ownersLoading = false, ownersFailed = people.failed)
+            }
+            loadingOwners = false
+        }
+    }
 
     private fun loadCard() {
         if (cardId == null) return
@@ -21,7 +45,8 @@ class CardEditorViewModel(private val repository: CardRepository, private val ca
                 is AppResult.Success -> {
                     val card = result.data.firstOrNull { it.id == cardId }
                     _uiState.update { it.copy(alias = card?.alias.orEmpty(), issuer = card?.issuer.orEmpty(),
-                        isLoading = false, notFound = card == null) }
+                        isLoading = false, notFound = card == null, owner = card?.owner, kind = card?.kind,
+                        availableOwners = (it.availableOwners + listOfNotNull(card?.owner)).distinctBy { owner -> owner.userId }) }
                 }
                 is AppResult.Failure -> _uiState.update { it.copy(isLoading = false, loadFailed = true) }
             }
@@ -30,11 +55,18 @@ class CardEditorViewModel(private val repository: CardRepository, private val ca
 
     fun onIntent(intent: CardEditorUiIntent) {
         val state = _uiState.value
-        if (state.isLoading || state.notFound || state.isSaving || state.saved) return
+        if (state.isSaving || state.saved) return
+        if (intent == CardEditorUiIntent.RetryOwners) { loadOwners(); return }
+        if (state.isLoading || state.notFound) return
         if (intent == CardEditorUiIntent.Retry) { loadCard(); return }
         if (state.loadFailed) return
         when (intent) {
-            CardEditorUiIntent.Retry -> Unit
+            CardEditorUiIntent.Retry, CardEditorUiIntent.RetryOwners -> Unit
+            is CardEditorUiIntent.OwnerSelected -> _uiState.update { current ->
+                val owner = current.availableOwners.firstOrNull { it.userId == intent.userId } ?: return@update current
+                current.copy(owner = owner, ownerRequired = false, saveFailed = false)
+            }
+            is CardEditorUiIntent.KindSelected -> _uiState.update { it.copy(kind = intent.kind, kindRequired = false, saveFailed = false) }
             is CardEditorUiIntent.AliasChanged -> _uiState.update {
                 it.copy(alias = intent.value, aliasRequired = it.aliasRequired && intent.value.isBlank(), saveFailed = false)
             }
@@ -48,13 +80,13 @@ class CardEditorViewModel(private val repository: CardRepository, private val ca
     private fun save(state: CardEditorUiState) {
         val alias = state.alias.trim()
         val issuer = state.issuer.trim()
-        val invalid = alias.isEmpty() || issuer.isEmpty()
+        val invalid = alias.isEmpty() || issuer.isEmpty() || state.owner == null || state.kind == null || state.ownersLoading
         _uiState.value = state.copy(aliasRequired = alias.isEmpty(), issuerRequired = issuer.isEmpty(),
-            isSaving = !invalid, saveFailed = false)
+            isSaving = !invalid, saveFailed = false, ownerRequired = state.owner == null, kindRequired = state.kind == null)
         if (invalid) return
         viewModelScope.launch {
-            val result = if (cardId == null) repository.addCard(alias, issuer)
-                else repository.updateCard(cardId, alias, issuer)
+            val result = if (cardId == null) repository.addCard(alias, issuer, state.owner, state.kind)
+                else repository.updateCard(cardId, alias, issuer, state.owner, state.kind)
             // 저장 성공은 State에 남겨 수집이 잠시 중단되어도 복귀 시 처리한다.
             _uiState.update { it.copy(isSaving = false, saved = result is AppResult.Success,
                 saveFailed = result is AppResult.Failure) }

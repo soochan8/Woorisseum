@@ -40,6 +40,7 @@ fun ExpenseListRoute(
     }
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.refreshPeople()
             viewModel.effects.collect { effect ->
                 when (effect) {
                     is ExpenseListUiEffect.NavigateToDetail -> currentOnOpenExpense(effect.expenseId)

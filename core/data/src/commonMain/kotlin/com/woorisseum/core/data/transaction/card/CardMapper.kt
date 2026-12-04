@@ -1,8 +1,32 @@
 package com.woorisseum.core.data.transaction.card
 
 import com.woorisseum.core.data.local.CardEntity
+import com.woorisseum.core.data.household.toCode
+import com.woorisseum.core.domain.household.ProfileEmoji
+import com.woorisseum.core.domain.transaction.card.CardKind
 import com.woorisseum.core.domain.transaction.card.RegisteredCard
+import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 
-internal fun CardEntity.toDomain() = RegisteredCard(id = id, alias = alias, issuer = issuer)
+internal fun CardEntity.toDomain(): RegisteredCard {
+    if (ownerId == null && (ownerName != null || ownerEmoji != null)) throw InvalidCardRecord()
+    val owner = ownerId?.let { id ->
+        if (id.isBlank()) throw InvalidCardRecord()
+        val emoji = ownerEmoji?.let { code ->
+            ProfileEmoji.entries.firstOrNull { it.toCode() == code } ?: throw InvalidCardRecord()
+        }
+        ExpenseSpender(id, ownerName, emoji)
+    }
+    val type = when (kind) {
+        null -> null
+        "CREDIT" -> CardKind.CREDIT
+        "DEBIT" -> CardKind.DEBIT
+        else -> throw InvalidCardRecord()
+    }
+    return RegisteredCard(id, alias, issuer, owner, type)
+}
 
-internal fun RegisteredCard.toEntity() = CardEntity(id = id, alias = alias, issuer = issuer)
+internal fun RegisteredCard.toEntity() = CardEntity(id = id, alias = alias, issuer = issuer,
+    ownerId = owner?.userId, ownerName = owner?.name, ownerEmoji = owner?.emoji?.toCode(),
+    kind = when (kind) { CardKind.CREDIT -> "CREDIT"; CardKind.DEBIT -> "DEBIT"; null -> null })
+
+internal class InvalidCardRecord : IllegalStateException()
