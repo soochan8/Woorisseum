@@ -7,22 +7,18 @@ import com.woorisseum.core.designsystem.component.WoorisseumSecondaryButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import com.woorisseum.core.domain.shopping.ShoppingEditingField
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -31,7 +27,7 @@ import com.woorisseum.feature.shopping.model.*
 import com.woorisseum.feature.shopping.resources.*
 import org.jetbrains.compose.resources.stringResource
 
-/** 초안은 ViewModel이 보관한다. 키보드 닫기와 시트 취소를 분리해 입력 중 이탈을 막는다. */
+/** 초안은 ViewModel이 보관한다. 시트 높이를 유지하고 내부 폼만 스크롤한다. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingItemEditorSheet(
@@ -46,32 +42,24 @@ fun ShoppingItemEditorSheet(
     shared: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val imeInsets = WindowInsets.ime
-    val density = LocalDensity.current
-    val keyboardVisible = imeInsets.getBottom(density) > 0
-    // 안정적인 콜백을 사용해 키보드 표시 때 SheetState가 다시 만들어지지 않게 한다.
-    val confirmSheetChange = remember(imeInsets, density, keyboard) {
+    val saving = rememberUpdatedState(isSaving)
+    // 저장 상태·키보드·입력값이 바뀌어도 같은 SheetState와 드래그 위치를 유지한다.
+    val confirmSheetChange = remember {
         { target: SheetValue ->
-            if (target == SheetValue.Hidden && imeInsets.getBottom(density) > 0) {
-                keyboard?.hide()
-                false
-            } else true
+            target != SheetValue.Hidden || !saving.value
         }
     }
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) { keyboard?.hide(); onIntent(ShoppingListUiIntent.CancelEdit) } },
+        // 내용·메모 줄 수가 변해도 Expanded 앵커의 기준 높이는 바꾸지 않는다.
+        modifier = Modifier.fillMaxHeight(0.9f),
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded), confirmValueChange = confirmSheetChange),
-        // 키보드가 열린 동안 시작한 드래그가 시트 닫기로 이어지지 않게 한다.
-        sheetGesturesEnabled = !keyboardVisible,
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(modifier = if (keyboardVisible) Modifier.pointerInput(keyboard) {
-                detectVerticalDragGestures { change, distance ->
-                    if (distance > 0) keyboard?.hide()
-                    change.consume()
-                }
-            } else Modifier)
-        },
+        sheetGesturesEnabled = !isSaving,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = !isSaving,
+            shouldDismissOnClickOutside = !isSaving,
+        ),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         // 시트가 소유한 포커스를 해제한다. 부모 화면의 FocusManager와 구분한다.
@@ -82,15 +70,13 @@ fun ShoppingItemEditorSheet(
             sheetKeyboard?.hide()
         }
         val scrollState = rememberScrollState()
-        val dragging by scrollState.interactionSource.collectIsDraggedAsState()
-        LaunchedEffect(dragging) { if (dragging) hideKeyboard() }
-        LaunchedEffect(keyboardVisible) { if (!keyboardVisible) focus.clearFocus() }
-        Column(Modifier.fillMaxWidth().imePadding().pointerInput(focus, sheetKeyboard) {
+        // IME 영역은 ModalBottomSheet의 기본 contentWindowInsets에서 한 번만 처리한다.
+        Column(Modifier.fillMaxSize().pointerInput(focus, sheetKeyboard) {
             detectTapGestures(onTap = { focus.clearFocus(); sheetKeyboard?.hide() })
         }) {
             Text(stringResource(Res.string.shopping_edit_title), Modifier.padding(horizontal = 24.dp),
                 style = MaterialTheme.typography.titleLarge)
-            Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scrollState)
+            Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(scrollState)
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 if (purchased) Text(stringResource(Res.string.shopping_editor_purchased),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
