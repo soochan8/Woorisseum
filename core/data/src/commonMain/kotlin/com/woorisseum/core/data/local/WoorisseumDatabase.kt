@@ -11,9 +11,9 @@ import kotlinx.coroutines.IO
 
 /** 지출자 식별 정보를 추가하며 기존 내역은 미지정 상태로 보존한다. */
 @Database(
-    entities = [CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripItemEntity::class],
-    version = 7, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
+    entities = [CardMaterialEntity::class, CardMaterialPhotoEntity::class, CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripItemEntity::class],
+    version = 8, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)],
 )
 @ConstructedBy(WoorisseumDatabaseConstructor::class)
 internal abstract class WoorisseumDatabase : RoomDatabase() {
@@ -21,6 +21,7 @@ internal abstract class WoorisseumDatabase : RoomDatabase() {
     abstract fun shoppingDao(): ShoppingDao
     abstract fun fixedExpenseDao(): FixedExpenseDao
     abstract fun budgetDao(): BudgetDao
+    abstract fun cardMaterialDao(): CardMaterialDao
     abstract fun cardDao(): CardDao
     abstract fun expenseDao(): ExpenseDao
 }

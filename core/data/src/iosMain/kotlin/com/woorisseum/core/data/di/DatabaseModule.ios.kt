@@ -15,6 +15,11 @@ import platform.Foundation.NSUserDomainMask
 fun databaseModule() = module {
     single {
         val directory = requireNotNull(NSFileManager.defaultManager.URLForDirectory(
+            NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)?.path)
+        com.woorisseum.core.data.transaction.card.material.CardMaterialFileStore(directory)
+    }
+    single {
+        val directory = requireNotNull(NSFileManager.defaultManager.URLForDirectory(
             directory = NSApplicationSupportDirectory,
             inDomain = NSUserDomainMask,
             appropriateForURL = null,

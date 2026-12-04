@@ -34,6 +34,7 @@ fun CardEditorRoute(
     onBack: () -> Unit,
     cardId: String? = null,
     modifier: Modifier = Modifier,
+    onOpenMaterials: (String) -> Unit = {},
     viewModel: CardEditorViewModel = koinViewModel(parameters = { parametersOf(cardId) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -44,5 +45,5 @@ fun CardEditorRoute(
             viewModel.uiState.collect { if (it.saved) currentBack() }
         }
     }
-    CardEditorScreen(state, viewModel::onIntent, onBack, modifier)
+    CardEditorScreen(state, viewModel::onIntent, onBack, modifier, onOpenMaterials)
 }

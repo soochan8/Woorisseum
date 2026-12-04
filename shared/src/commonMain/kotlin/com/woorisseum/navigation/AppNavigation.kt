@@ -63,6 +63,7 @@ import kotlin.time.Clock
 @Serializable private data class FixedExpenseListDestination(val year: Int, val month: Int)
 @Serializable private data class FixedExpenseEditorDestination(val year: Int, val month: Int, val planId: String? = null)
 @Serializable private data object CardListDestination
+@Serializable private data class CardMaterialDestination(val cardId: String)
 @Serializable private data class CardEditorDestination(val cardId: String? = null)
 
 private const val REQUESTED_EXPENSE_MONTH = "requestedExpenseMonth"
@@ -253,7 +254,12 @@ internal fun AppNavigation() {
                 onOpenEditor = { navController.navigate(CardEditorDestination(it)) { launchSingleTop = true } })
         }
         composable<CardEditorDestination> { entry ->
-            CardEditorRoute(cardId = entry.toRoute<CardEditorDestination>().cardId, onBack = navigateBack)
+            CardEditorRoute(cardId = entry.toRoute<CardEditorDestination>().cardId, onBack = navigateBack,
+                onOpenMaterials = { navController.navigate(CardMaterialDestination(it)) { launchSingleTop = true } })
+        }
+        composable<CardMaterialDestination> { entry ->
+            com.woorisseum.feature.transaction.card.material.CardMaterialRoute(
+                cardId = entry.toRoute<CardMaterialDestination>().cardId, onBack = navigateBack)
         }
         composable<FixedExpenseListDestination> { entry ->
             val route = entry.toRoute<FixedExpenseListDestination>()

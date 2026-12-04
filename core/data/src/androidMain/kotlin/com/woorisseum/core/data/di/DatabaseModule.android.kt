@@ -10,6 +10,7 @@ import org.koin.dsl.module
 /** Activity 대신 Application Context를 보관한다. DB는 앱 DI 안에서 한 번 생성된다. */
 fun databaseModule(context: Context) = module {
     val appContext = context.applicationContext
+    single { com.woorisseum.core.data.transaction.card.material.CardMaterialFileStore(appContext.filesDir.absolutePath) }
     single {
         buildDatabase(Room.databaseBuilder<WoorisseumDatabase>(
             context = appContext,

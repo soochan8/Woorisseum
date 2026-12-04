@@ -18,6 +18,10 @@ import com.woorisseum.core.data.transaction.fixed.LocalFixedExpenseRepository
 import com.woorisseum.core.domain.transaction.fixed.FixedExpenseRepository
 
 val dataModule = module {
+    single { com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository(get(), get()) }
+    single<com.woorisseum.core.domain.transaction.card.material.CardMaterialRepository> {
+        get<com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository>()
+    }
     single<com.woorisseum.core.domain.shopping.ShoppingPresenceRepository> {
         com.woorisseum.core.data.shopping.SupabaseShoppingPresenceRepository(
             if (get<SupabaseConfig>().isConfigured) get<io.github.jan.supabase.SupabaseClient>() else null, get(), get())
@@ -28,7 +32,7 @@ val dataModule = module {
     single<FixedExpenseRepository> { LocalFixedExpenseRepository(get()) }
     single<BudgetRepository> { LocalBudgetRepository(get<WoorisseumDatabase>().budgetDao()) }
     single<ExpenseRepository> { LocalExpenseRepository(get()) }
-    single<CardRepository> { LocalCardRepository(get<WoorisseumDatabase>().cardDao()) }
+    single<CardRepository> { LocalCardRepository(get<WoorisseumDatabase>().cardDao(), get()) }
 }
 
 /** IDE Preview에서만 쓰는 별도 메모리 저장소다. 운영 바인딩을 대체하지 않는다. */

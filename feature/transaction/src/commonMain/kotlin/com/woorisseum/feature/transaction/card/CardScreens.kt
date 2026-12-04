@@ -110,6 +110,7 @@ fun CardEditorScreen(
     onIntent: (CardEditorUiIntent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMaterials: (String) -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -165,6 +166,10 @@ fun CardEditorScreen(
                     if (state.ownerRequired) Text(stringResource(Res.string.card_owner_required), color = MaterialTheme.colorScheme.error)
                     Text(stringResource(Res.string.card_owner_policy), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    state.cardId?.let { id ->
+                        WoorisseumTextButton(enabled = !state.isSaving && !state.saved,
+                            onClick = { onOpenMaterials(id) }) { Text(stringResource(Res.string.card_material_title)) }
+                    }
                     if (state.saveFailed) {
                         Text(stringResource(Res.string.card_save_failed), color = MaterialTheme.colorScheme.error)
                     }

@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.map
 import kotlin.uuid.Uuid
 
 /** DB를 카드 목록의 원본으로 사용하고 저장 확정 후에만 성공을 반환한다. */
-internal class LocalCardRepository(private val dao: CardDao) : CardRepository {
+internal class LocalCardRepository(private val dao: CardDao,
+    private val materials: com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository) : CardRepository {
     override fun observeCards(): Flow<AppResult<List<RegisteredCard>>> = dao.observeCards()
         .map<List<CardEntity>, AppResult<List<RegisteredCard>>> { rows ->
             AppResult.Success(rows.map { it.toDomain() })
@@ -53,6 +54,7 @@ internal class LocalCardRepository(private val dao: CardDao) : CardRepository {
 
     override suspend fun deleteCard(id: String): AppResult<Unit> = try {
         dao.delete(id)
+        materials.cleanupDeletedCard(id)
         AppResult.Success(Unit)
     } catch (_: SQLiteException) {
         AppResult.Failure(AppError.Storage)
