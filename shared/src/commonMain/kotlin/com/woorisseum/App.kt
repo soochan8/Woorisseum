@@ -27,5 +27,6 @@ fun App() {
 
 @Composable
 private fun AppContent() {
+    com.woorisseum.finance.FinanceSyncRoute()
     WoorisseumTheme { AppNavigation() }
 }

@@ -52,7 +52,7 @@ fun ExpenseDetailScreen(
         },
     ) { padding ->
         val detail = state.detail
-        if (detail == null || state.isLoading || state.loadError != null) {
+        if (detail == null || state.isLoading) {
             ExpenseOperationStatus(state.isLoading, state.loadError,
                 { onIntent(ExpenseDetailUiIntent.Refresh) }, Modifier.fillMaxSize().padding(padding))
         } else {
@@ -61,6 +61,12 @@ fun ExpenseDetailScreen(
                     .padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
+                state.loadError?.let { error ->
+                    Text(expenseErrorText(error), color = MaterialTheme.colorScheme.error)
+                    WoorisseumTextButton(onClick = { onIntent(ExpenseDetailUiIntent.Refresh) }) {
+                        Text(stringResource(Res.string.expense_retry))
+                    }
+                }
                 Text(stringResource(Res.string.expense_amount_won, detail.amountText),
                     style = MaterialTheme.typography.displaySmall)
                 Text(detail.merchant ?: stringResource(Res.string.expense_unknown_merchant),

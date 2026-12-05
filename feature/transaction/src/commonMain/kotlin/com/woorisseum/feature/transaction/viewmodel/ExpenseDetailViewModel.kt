@@ -24,9 +24,13 @@ class ExpenseDetailViewModel(private val expenseId: String, private val reposito
                 loading?.cancel()
                 _uiState.update { it.copy(isLoading = true, loadError = null) }
                 loading = viewModelScope.launch {
-                    _uiState.value = when (val result = repository.getExpense(expenseId)) {
-                        is AppResult.Success -> ExpenseDetailUiState(expenseId, result.data.toDetailUiModel())
-                        is AppResult.Failure -> ExpenseDetailUiState(expenseId, loadError = result.error.toExpenseOperationError())
+                    repository.observeExpense(expenseId).collect { result ->
+                        _uiState.update { current -> when(result) {
+                            is AppResult.Success -> ExpenseDetailUiState(expenseId,result.data.toDetailUiModel())
+                            is AppResult.Failure -> current.copy(isLoading = false,
+                                detail = current.detail.takeUnless { result.error == com.woorisseum.core.domain.common.AppError.NotFound },
+                                loadError = result.error.toExpenseOperationError())
+                        } }
                     }
                 }
             }
