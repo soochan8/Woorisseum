@@ -6,6 +6,7 @@ import com.woorisseum.core.domain.transaction.card.CardKind
 import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.card.CardRepository
 import com.woorisseum.core.domain.transaction.card.RegisteredCard
+import com.woorisseum.core.domain.transaction.finance.FinanceScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -19,7 +20,7 @@ internal class InMemoryCardRepository : CardRepository {
 
     override fun observeCards() = cards.map { AppResult.Success(it) }
 
-    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?): AppResult<RegisteredCard> = mutex.withLock {
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
         val card = RegisteredCard("card-${nextId++}", alias, issuer, owner, kind)
@@ -27,7 +28,7 @@ internal class InMemoryCardRepository : CardRepository {
         AppResult.Success(card)
     }
 
-    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<RegisteredCard> = mutex.withLock {
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
         if (cards.value.none { it.id == id }) return@withLock AppResult.Failure(AppError.Storage)
@@ -35,7 +36,7 @@ internal class InMemoryCardRepository : CardRepository {
         cards.value = cards.value.map { if (it.id == id) card else it }
         AppResult.Success(card)
     }
-    override suspend fun deleteCard(id: String): AppResult<Unit> = mutex.withLock {
+    override suspend fun deleteCard(id: String, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<Unit> = mutex.withLock {
         cards.value = cards.value.filterNot { it.id == id }
         AppResult.Success(Unit)
     }

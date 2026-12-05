@@ -252,6 +252,7 @@ class TogetherViewModel(private val repository: HouseholdRepository) : ViewModel
 }
 
 private fun AppError.toUi(): TogetherOperationError = when (this) {
+    is AppError.Finance -> TogetherOperationError.Unavailable
     AppError.Conflict -> TogetherOperationError.Conflict
     AppError.InvalidInput -> TogetherOperationError.InvalidInput
     AppError.Storage -> TogetherOperationError.Storage

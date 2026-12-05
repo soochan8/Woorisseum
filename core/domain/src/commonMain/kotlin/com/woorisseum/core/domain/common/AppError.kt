@@ -2,6 +2,7 @@ package com.woorisseum.core.domain.common
 
 /** data가 외부 구현의 실패를 변환하는 공통 오류 계약이다. 표시 문구는 feature가 결정한다. */
 sealed interface AppError {
+    data class Finance(val reason: FinanceFailure) : AppError
     data class Shopping(val reason: ShoppingFailure) : AppError
     data class Invitation(val reason: InvitationFailure) : AppError
     /** 서버 통신·인증 실패를 외부 예외 없이 전달한다. */
@@ -30,3 +31,6 @@ enum class InvitationFailure {
 
 /** 장보기 저장 경계에서 사용자가 복구해야 하는 업무 실패다. */
 enum class ShoppingFailure { NothingToFinish, ScopeChanged, CategoryUsageChanged, PendingWrite, SavedRefreshFailed, DuplicateName, InitializationRequired, InitializationConflict }
+
+/** 공유 범위 변경과 결과 미확정 저장은 일반 입력 오류와 구분한다. */
+enum class FinanceFailure { ScopeChanged, PendingWrite }

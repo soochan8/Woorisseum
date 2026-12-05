@@ -14,4 +14,7 @@ internal data class CardEntity(
     val ownerName: String? = null,
     val ownerEmoji: String? = null,
     val kind: String? = null,
+    val householdId: String? = null,
+    val cacheUserId: String? = null,
+    @androidx.room3.ColumnInfo(defaultValue = "0") val revision: Long = 0,
 )

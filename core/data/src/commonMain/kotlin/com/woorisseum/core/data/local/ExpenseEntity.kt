@@ -22,4 +22,6 @@ internal data class ExpenseEntity(
     val spenderId: String? = null,
     val spenderName: String? = null,
     val spenderEmoji: String? = null,
+    val householdId: String? = null,
+    val cacheUserId: String? = null,
 )

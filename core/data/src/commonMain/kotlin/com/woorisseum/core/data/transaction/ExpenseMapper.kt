@@ -27,6 +27,7 @@ internal fun Expense.toEntity(): ExpenseEntity {
         },
         cardId = card?.cardId, cardName = card?.name, cardIssuer = card?.issuer,
         memo = memo, revision = revision,
+        householdId = (scope as? com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared)?.householdId,
         spenderId = spender?.userId, spenderName = spender?.name, spenderEmoji = spender?.emoji?.toExpenseStorageCode(),
     )
 }
@@ -60,7 +61,7 @@ internal fun ExpenseEntity.toDomain(): Expense {
         ExpenseSpender(id, spenderName, emoji)
     }
     val payment = (paymentMethod as? PaymentMethod.Card)?.copy(owner = spender) ?: paymentMethod
-    return Expense(id, amount, date, merchant, category, payment, memo, revision, spender)
+    return Expense(id, amount, date, merchant, category, payment, memo, revision, spender, householdId?.let { com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared(it) } ?: com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal)
 }
 
 /** 저장 형식을 도메인 타입으로 복원할 수 없을 때 쓰는 data 내부 오류다. */

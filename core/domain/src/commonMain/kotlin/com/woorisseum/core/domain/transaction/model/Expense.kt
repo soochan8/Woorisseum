@@ -1,5 +1,6 @@
 package com.woorisseum.core.domain.transaction.model
 
+import com.woorisseum.core.domain.transaction.finance.FinanceScope
 import kotlinx.datetime.LocalDate
 
 /**
@@ -23,4 +24,5 @@ data class Expense(
     val revision: Long = 0,
     /** null은 기존 기록 또는 사용자 확인 실패로 아직 지정되지 않은 지출이다. */
     val spender: ExpenseSpender? = null,
+    val scope: FinanceScope = FinanceScope.Personal,
 )

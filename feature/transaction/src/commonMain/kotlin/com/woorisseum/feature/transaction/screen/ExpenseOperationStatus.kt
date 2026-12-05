@@ -13,6 +13,9 @@ import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun expenseErrorText(error: ExpenseOperationError): String = stringResource(when (error) {
+    ExpenseOperationError.PENDING -> Res.string.finance_pending
+    ExpenseOperationError.SCOPE_CHANGED -> Res.string.finance_scope_changed
+    ExpenseOperationError.NETWORK -> Res.string.finance_network
     ExpenseOperationError.STORAGE -> Res.string.expense_db_failed
     ExpenseOperationError.NOT_FOUND -> Res.string.expense_not_found
     ExpenseOperationError.CONFLICT -> Res.string.expense_edit_conflict

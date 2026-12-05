@@ -28,7 +28,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private val dao = database.expenseDao()
 
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
-        if (!input.isValid()) return AppResult.Failure(AppError.InvalidInput)
+        if (input.scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !input.isValid()) return AppResult.Failure(AppError.InvalidInput)
         return storageResult {
             database.withWriteTransaction {
                 val payment = resolvePayment(input.paymentMethod)
@@ -47,17 +47,17 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     }
 
     override suspend fun getExpense(id: String): AppResult<Expense> = storageResult {
-        dao.findById(id)?.let { AppResult.Success(it.toDomain()) }
+        dao.findById(id)?.takeIf { it.householdId == null }?.let { AppResult.Success(it.toDomain()) }
             ?: AppResult.Failure(AppError.NotFound)
     }
 
     override suspend fun updateExpense(id: String, input: NewExpense, expectedRevision: Long): AppResult<Expense> {
-        if (!input.isValid() || expectedRevision < 0 || expectedRevision == Long.MAX_VALUE) {
+        if (input.scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !input.isValid() || expectedRevision < 0 || expectedRevision == Long.MAX_VALUE) {
             return AppResult.Failure(AppError.InvalidInput)
         }
         return storageResult {
             database.withWriteTransaction {
-                val original = dao.findById(id)?.toDomain()
+                val original = dao.findById(id)?.takeIf { it.householdId == null }?.toDomain()
                     ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
                 if (original.revision != expectedRevision) {
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
@@ -77,6 +77,21 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 val changed = dao.update(row.id, expectedRevision, row.amount, row.dateEpochDay,
                     row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji)
                 if (changed == 1) AppResult.Success(expense) else AppResult.Failure(AppError.Conflict)
+            }
+        }
+    }
+
+    override suspend fun deleteExpense(id: String,
+        scope: com.woorisseum.core.domain.transaction.finance.FinanceScope, expectedRevision: Long, requestId: String): AppResult<Unit> {
+        if (scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || id.isBlank() || expectedRevision < 0) {
+            return AppResult.Failure(AppError.InvalidInput)
+        }
+        return storageResult {
+            database.withWriteTransaction {
+                val original = dao.findById(id) ?: return@withWriteTransaction AppResult.Success(Unit)
+                if (original.householdId != null) return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+                if (original.revision != expectedRevision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+                if (dao.deletePersonal(id, expectedRevision) == 1) AppResult.Success(Unit) else AppResult.Failure(AppError.Conflict)
             }
         }
     }
@@ -113,7 +128,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private suspend fun resolvePayment(requested: PaymentMethod, original: PaymentMethod? = null): PaymentMethod? {
         if (requested !is PaymentMethod.Card) return requested
         if (original is PaymentMethod.Card && requested.cardId == original.cardId) return original
-        val card = database.cardDao().findById(requested.cardId)?.toDomain() ?: return null
+        val card = database.cardDao().findById(requested.cardId)?.takeIf { it.householdId == null }?.toDomain() ?: return null
         return PaymentMethod.Card(card.id, card.alias, card.issuer, card.owner)
     }
 }

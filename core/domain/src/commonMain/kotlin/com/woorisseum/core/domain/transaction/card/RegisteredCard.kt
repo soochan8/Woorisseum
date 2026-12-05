@@ -1,5 +1,6 @@
 package com.woorisseum.core.domain.transaction.card
 
+import com.woorisseum.core.domain.transaction.finance.FinanceScope
 import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 
 enum class CardKind { CREDIT, DEBIT }
@@ -8,4 +9,5 @@ enum class CardKind { CREDIT, DEBIT }
 data class RegisteredCard(
     val id: String, val alias: String, val issuer: String,
     val owner: ExpenseSpender? = null, val kind: CardKind? = null,
+    val scope: FinanceScope = FinanceScope.Personal, val revision: Long = 0,
 )

@@ -9,6 +9,7 @@ import com.woorisseum.core.domain.transaction.card.CardKind
 import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.transaction.card.CardRepository
 import com.woorisseum.core.domain.transaction.card.RegisteredCard
+import com.woorisseum.core.domain.transaction.finance.FinanceScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -27,7 +28,7 @@ internal class LocalCardRepository(private val dao: CardDao,
             if (error is SQLiteException || error is InvalidCardRecord) emit(AppResult.Failure(AppError.Storage)) else throw error
         }
 
-    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> {
+    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?): AppResult<RegisteredCard> {
         validate(alias, issuer)
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
         val card = RegisteredCard(Uuid.random().toString(), alias, issuer, owner, kind)
@@ -39,7 +40,7 @@ internal class LocalCardRepository(private val dao: CardDao,
         }
     }
 
-    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?): AppResult<RegisteredCard> {
+    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<RegisteredCard> {
         validate(alias, issuer)
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
         return try {
@@ -52,7 +53,7 @@ internal class LocalCardRepository(private val dao: CardDao,
         }
     }
 
-    override suspend fun deleteCard(id: String): AppResult<Unit> = try {
+    override suspend fun deleteCard(id: String, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<Unit> = try {
         dao.delete(id)
         materials.cleanupDeletedCard(id)
         AppResult.Success(Unit)

@@ -373,6 +373,7 @@ private fun ShoppingListUiState.openEditor(id: String): ShoppingListUiState {
         categoryFilter = if (categoryFilter.matches(item)) categoryFilter else ShoppingCategoryFilter.All)
 }
 private fun AppError.toUi() = when (this) {
+    is AppError.Finance -> ShoppingStorageError.STORAGE
     is AppError.Invitation -> ShoppingStorageError.STORAGE
     is AppError.Remote -> when (reason) {
         RemoteFailure.Network -> ShoppingStorageError.NETWORK

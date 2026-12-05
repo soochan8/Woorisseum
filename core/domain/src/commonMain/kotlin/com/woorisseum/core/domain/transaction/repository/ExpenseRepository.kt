@@ -15,10 +15,13 @@ interface ExpenseRepository {
     /**
      * 양의 정수 금액을 등록한다. 미래 날짜는 허용하며 사용처·메모는 공백 정리 후 미입력을 null로 저장한다.
      * 잘못된 금액·선택 불가능한 카드는 InvalidInput이다. 카드 표시값은 현재 등록 정보로 확정한다.
-     * 새 ID와 revision 0을 부여하고, 성공한 등록은 목록 구독에도 반영한다.
-     * 호출마다 별개의 등록이다. 응답 유실만으로 자동 재시도해 중복 등록하지 않는다.
+     * 새 ID와 저장 범위의 초기 revision(개인 0·공동 1)을 부여하고 성공한 등록은 목록 구독에 반영한다.
+     * 공동 저장은 논리적 저장마다 고정한 requestId가 필수다. 응답 유실 시 입력·requestId를 유지한다.
      */
     suspend fun addExpense(input: NewExpense): AppResult<Expense>
+
+    /** 상세 화면에서 현재 기록의 변경·삭제도 관찰한다. 편집 초안은 이 스트림으로 교체하지 않는다. */
+    fun observeExpense(id: String): Flow<AppResult<Expense>> = kotlinx.coroutines.flow.flow { emit(getExpense(id)) }
 
     /** 항목이 없으면 NotFound, 저장소 오류는 Storage로 구분한다. */
     suspend fun getExpense(id: String): AppResult<Expense>
@@ -29,6 +32,14 @@ interface ExpenseRepository {
      * 원래 카드 ID를 유지하면 과거 카드 스냅샷을 보존하며, 다른 카드는 현재 등록되어 있어야 한다.
      */
     suspend fun updateExpense(id: String, input: NewExpense, expectedRevision: Long): AppResult<Expense>
+
+    /**
+     * 화면에서 확인한 버전만 삭제한다. 공동 기록은 서버 삭제가 확인된 뒤 캐시에서 제거한다.
+     * 이미 없는 기록은 성공, 다른 수정이 먼저 반영됐으면 Conflict다. 카드 등록 정보는 삭제하지 않는다.
+     * 응답 유실 시 같은 requestId·범위·버전을 사용해 재확인한다.
+     */
+    suspend fun deleteExpense(id: String, scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+        expectedRevision: Long, requestId: String): AppResult<Unit>
 
     /**
      * 기간·검색어·분류·결제수단을 모두 만족하는 목록을 관찰한다. 날짜 종료일은 포함한다.

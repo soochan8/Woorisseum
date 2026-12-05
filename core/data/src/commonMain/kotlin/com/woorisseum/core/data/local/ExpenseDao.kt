@@ -29,7 +29,18 @@ internal interface ExpenseDao {
         spenderId: String?, spenderName: String?, spenderEmoji: String?,
     ): Int
 
+    @Query("DELETE FROM expenses WHERE id=:id AND householdId IS NULL AND revision=:expectedRevision")
+    suspend fun deletePersonal(id: String, expectedRevision: Long): Int
+
+    @androidx.room3.Upsert suspend fun cache(row: ExpenseEntity)
+    @Query("DELETE FROM expenses WHERE id=:id AND householdId IS NOT NULL")
+    suspend fun deleteCached(id: String)
+    @Query("SELECT * FROM expenses WHERE householdId=:householdId AND cacheUserId=:userId")
+    suspend fun cached(userId: String, householdId: String): List<ExpenseEntity>
+    @Query("SELECT * FROM expenses WHERE householdId IS NULL OR (householdId=:householdId AND cacheUserId=:userId) ORDER BY dateEpochDay DESC, id DESC")
+    fun observeVisible(userId: String, householdId: String): Flow<List<ExpenseEntity>>
+
     /** 시작일 포함·종료일 제외. 월별 조회와 기간 검색에 같은 경계를 사용한다. */
-    @Query("SELECT * FROM expenses WHERE dateEpochDay >= :startInclusive AND dateEpochDay < :endExclusive ORDER BY dateEpochDay DESC, id DESC")
+    @Query("SELECT * FROM expenses WHERE householdId IS NULL AND dateEpochDay >= :startInclusive AND dateEpochDay < :endExclusive ORDER BY dateEpochDay DESC, id DESC")
     fun observeExpenses(startInclusive: Long, endExclusive: Long): Flow<List<ExpenseEntity>>
 }

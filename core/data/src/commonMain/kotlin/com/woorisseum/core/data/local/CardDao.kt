@@ -7,11 +7,18 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface CardDao {
-    @Query("SELECT * FROM cards ORDER BY registrationOrder ASC")
+    @Query("SELECT * FROM cards WHERE householdId IS NULL ORDER BY registrationOrder ASC")
     fun observeCards(): Flow<List<CardEntity>>
 
     @Query("SELECT * FROM cards WHERE id = :id")
     suspend fun findById(id: String): CardEntity?
+
+    @Query("SELECT * FROM cards WHERE householdId IS NULL OR (householdId=:householdId AND cacheUserId=:userId) ORDER BY registrationOrder")
+    fun observeVisible(userId: String, householdId: String): Flow<List<CardEntity>>
+    @Query("SELECT * FROM cards WHERE householdId=:householdId AND cacheUserId=:userId")
+    suspend fun cached(userId: String, householdId: String): List<CardEntity>
+    @Query("UPDATE cards SET alias=:alias, issuer=:issuer, ownerId=:ownerId, ownerName=:ownerName, ownerEmoji=:ownerEmoji, kind=:kind, revision=:revision WHERE id=:id AND householdId IS NOT NULL")
+    suspend fun updateCached(id: String, alias: String, issuer: String, ownerId: String?, ownerName: String?, ownerEmoji: String?, kind: String?, revision: Long)
 
     // 기본 ABORT 정책: ID 충돌 시 기존 카드를 덮어쓰지 않는다.
     @Insert
