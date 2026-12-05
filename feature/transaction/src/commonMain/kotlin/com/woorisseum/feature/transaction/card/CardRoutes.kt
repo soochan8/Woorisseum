@@ -21,6 +21,7 @@ fun CardListRoute(
     val currentOpen by rememberUpdatedState(onOpenEditor)
     LaunchedEffect(viewModel, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.onForeground()
             viewModel.effects.collect { effect ->
                 when (effect) { is CardListUiEffect.OpenEditor -> currentOpen(effect.cardId) }
             }

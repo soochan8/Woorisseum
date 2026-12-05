@@ -1,5 +1,6 @@
 package com.woorisseum.feature.transaction.card
 
+import com.woorisseum.feature.transaction.model.toExpenseOperationError
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.transaction.card.CardRepository
@@ -8,19 +9,21 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 
-class CardListViewModel(private val repository: CardRepository) : ViewModel() {
+class CardListViewModel(private val repository: CardRepository,
+    private val workspaceRepository: com.woorisseum.core.domain.transaction.finance.FinanceWorkspaceRepository) : ViewModel() {
     private val _uiState = MutableStateFlow(CardListUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
     private val _effects = MutableSharedFlow<CardListUiEffect>()
     val effects = _effects.asSharedFlow()
 
     private var observation: Job? = null
+    private val deletionRequests = mutableMapOf<String, String>()
 
     init { observeCards() }
 
     private fun observeCards() {
         observation?.cancel()
-        _uiState.update { it.copy(isLoading = true, loadFailed = false) }
+        _uiState.update { it.copy(isLoading = true, loadFailed = false, deleteFailed = false, deleteError = null) }
         observation = viewModelScope.launch {
             repository.observeCards().collect { result ->
                 _uiState.update { state -> when (result) {
@@ -31,6 +34,10 @@ class CardListViewModel(private val repository: CardRepository) : ViewModel() {
         }
     }
 
+    fun onForeground() {
+        viewModelScope.launch { workspaceRepository.refresh() }
+    }
+
     fun onIntent(intent: CardListUiIntent) {
         if (_uiState.value.deletingCardId != null) return
         when (intent) {
@@ -38,11 +45,13 @@ class CardListViewModel(private val repository: CardRepository) : ViewModel() {
             CardListUiIntent.AddCard -> openEditor(null)
             is CardListUiIntent.EditCard -> openEditor(intent.cardId)
             is CardListUiIntent.DeleteCard -> {
-                if (_uiState.value.cards.none { it.id == intent.cardId }) return
+                val card = _uiState.value.cards.firstOrNull { it.id == intent.cardId } ?: return
                 _uiState.update { it.copy(deletingCardId = intent.cardId, deleteFailed = false) }
                 viewModelScope.launch {
-                    val result = repository.deleteCard(intent.cardId)
-                    _uiState.update { it.copy(deletingCardId = null, deleteFailed = result is AppResult.Failure) }
+                    val requestId = deletionRequests.getOrPut(card.id) { kotlin.uuid.Uuid.random().toString() }
+                    val result = repository.deleteCard(card.id, card.scope, requestId, card.revision)
+                    if (result is AppResult.Success) deletionRequests.remove(card.id)
+                    _uiState.update { it.copy(deletingCardId = null, deleteFailed = result is AppResult.Failure, deleteError = (result as? AppResult.Failure)?.error?.toExpenseOperationError()) }
                 }
             }
         }

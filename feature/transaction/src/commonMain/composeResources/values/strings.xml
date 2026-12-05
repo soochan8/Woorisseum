@@ -168,7 +168,7 @@
     <string name="expense_spender_person">%1$s %2$s</string>
     <string name="expense_spender_loading">지출자를 확인하고 있어요</string>
     <string name="expense_spender_load_failed">구성원을 불러오지 못했어요. 확인된 지출자는 유지하며, 미지정 내역은 나중에 수정할 수 있어요.</string>
-    <string name="expense_comparison_local">이 기기에 저장된 선택한 달의 지출 기준이에요</string>
+    <string name="expense_comparison_local">이 기기의 기존 기록과 공동 기록을 함께 집계해요</string>
     <string name="expense_comparison_excluded">지출자 미지정·현재 구성원 외 %1$d건 (%2$s)은 비교에서 제외했어요</string>
     <string name="expense_comparison_overflow">사람별 합계가 표시 범위를 넘어 비교 그래프를 표시할 수 없어요</string>
     <string name="card_kind_label">카드 종류</string>

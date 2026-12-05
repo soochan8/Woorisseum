@@ -46,10 +46,12 @@ class ExpenseListViewModel(
     private val cardRepository: CardRepository,
     private val repository: ExpenseRepository,
     private val sessionRepository: SessionRepository, private val householdRepository: HouseholdRepository,
+    private val workspaceRepository: com.woorisseum.core.domain.transaction.finance.FinanceWorkspaceRepository,
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) },
 ) : ViewModel() {
     private var people: ExpensePeople? = null
     private var peopleLoading = false
+    private var sourceError: com.woorisseum.core.domain.common.AppError? = null
     private var cached: Pair<ExpenseSearch, AppResult<List<Expense>>>? = null
     private fun query(state: ExpenseListUiState): ExpenseSearch = if (state.isSearchOpen) {
         ExpenseSearch(start = state.searchPeriod.range?.start, endInclusive = state.searchPeriod.range?.endInclusive)
@@ -60,7 +62,7 @@ class ExpenseListViewModel(
         return when (result) {
             null -> state.copy(comparison = null, comparisonOverflow = false, isLoading = true, loadError = null, isExpenseSourceReady = false,
                 dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
-            is AppResult.Success -> state.withExpenseResults(result.data).withComparison(result.data, people?.members.orEmpty()).copy(isLoading = false, loadError = null)
+            is AppResult.Success -> state.withExpenseResults(result.data).withComparison(result.data, people?.members.orEmpty()).copy(isLoading = false, loadError = sourceError?.toExpenseOperationError())
             is AppResult.Failure -> state.copy(comparison = null, comparisonOverflow = false, isLoading = false, loadError = result.error.toExpenseOperationError(),
                 isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
         }
@@ -92,14 +94,20 @@ class ExpenseListViewModel(
     private fun observeExpenses() {
         expenseObservation?.cancel()
         cached = null
+        sourceError = null
         _uiState.update(::present)
         expenseObservation = viewModelScope.launch {
             _uiState.map(::query).distinctUntilChanged().flatMapLatest { criteria ->
                 repository.observeExpenses(criteria).map { criteria to it }
             }.collect { (criteria, result) ->
                 if (criteria != query(_uiState.value)) return@collect
-                cached = criteria to result
-                _uiState.update(::present)
+                sourceError = (result as? AppResult.Failure)?.error
+                if (result is AppResult.Failure && cached?.first == criteria && cached?.second is AppResult.Success) {
+                    _uiState.update { it.copy(isLoading = false, loadError = result.error.toExpenseOperationError()) }
+                } else {
+                    cached = criteria to result
+                    _uiState.update(::present)
+                }
             }
         }
     }
@@ -122,6 +130,11 @@ class ExpenseListViewModel(
                 }
             }
         }
+    }
+
+    fun onForeground() {
+        refreshPeople()
+        viewModelScope.launch { workspaceRepository.refresh() }
     }
 
     fun onIntent(intent: ExpenseListUiIntent) {

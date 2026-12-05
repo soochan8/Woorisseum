@@ -18,7 +18,7 @@ fun Expense.toDetailUiModel() = ExpenseDetailUiModel(
 
 /** 수정 폼의 초기값이다. 원본 지출은 수정하지 않는다. */
 internal fun Expense.toFormUiState() = ExpenseFormUiState(
-    spender = spender, manualSpender = spender, historicalCardId = (paymentMethod as? PaymentMethod.Card)?.cardId,
+    scope = scope, spender = spender, manualSpender = spender, historicalCardId = (paymentMethod as? PaymentMethod.Card)?.cardId,
     date = date, amountInput = amount.toString(), merchantInput = merchant.orEmpty(),
     memoInput = memo.orEmpty(), category = category, paymentMethod = paymentMethod,
     // 신규 카드 목록을 만들지 않고 원본의 카드만 유지해 다시 선택할 수 있게 한다.

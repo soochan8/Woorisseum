@@ -113,7 +113,8 @@ fun ExpenseListScreen(
                     ExpenseOperationStatus(state.isLoading, state.loadError,
                         { onIntent(ExpenseListUiIntent.RetryExpenses) }, Modifier.fillParentMaxHeight(0.45f))
                 }
-            } else if (state.dayGroups.isEmpty()) {
+            }
+            if (!state.isLoading && state.loadError == null && state.isExpenseSourceReady && state.dayGroups.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
                     when {
                         state.isSearchOpen && !state.isExpenseSourceReady -> SearchEmptyContent(
@@ -126,7 +127,7 @@ fun ExpenseListScreen(
                             modifier = Modifier.fillParentMaxHeight(0.45f))
                     }
                 }
-            } else state.dayGroups.forEach { group ->
+            } else if (!state.isLoading && state.isExpenseSourceReady) state.dayGroups.forEach { group ->
                 item(key = "day:${group.date}", contentType = "day-header") {
                     Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -286,6 +287,7 @@ private fun ExpenseRow(expense: ExpenseItemUiModel, onClick: () -> Unit) {
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
+            FinanceScopeLabel(expense.scope)
             Text(
                 text = expense.merchant.ifBlank { stringResource(Res.string.expense_unknown_merchant) },
                 style = MaterialTheme.typography.bodyLarge,

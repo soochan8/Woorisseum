@@ -47,7 +47,7 @@ fun ExpenseEditScreen(
         bottomBar = {
             WoorisseumBottomActionBar {
                 WoorisseumPrimaryButton(
-                    enabled = state.form != null && state.form?.spenderLoading != true && state.hasChanges && !state.isLoading && !state.isSaving && !state.saved &&
+                    enabled = state.form != null && state.form?.spenderLoading != true && (state.hasChanges || state.saveError == ExpenseOperationError.PENDING) && !state.isLoading && !state.isSaving && !state.saved &&
                         state.loadError == null && state.saveError != ExpenseOperationError.CONFLICT && state.saveError != ExpenseOperationError.NOT_FOUND,
                     onClick = {
                         focusManager.clearFocus()
@@ -67,7 +67,7 @@ fun ExpenseEditScreen(
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
                 .padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                ExpenseForm(form, { onIntent(ExpenseEditUiIntent.FormChanged(it)) }, onOpenCards = onOpenCards, enabled = !state.isSaving && !state.saved)
+                ExpenseForm(form, { onIntent(ExpenseEditUiIntent.FormChanged(it)) }, onOpenCards = onOpenCards, enabled = !state.isSaving && !state.saved && state.saveError != ExpenseOperationError.PENDING)
                 Text(stringResource(Res.string.expense_edit_notice), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.saveError?.let { error ->
                     Text(expenseSaveErrorText(error), color = MaterialTheme.colorScheme.error)

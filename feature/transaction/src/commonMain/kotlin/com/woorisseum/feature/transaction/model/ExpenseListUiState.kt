@@ -50,4 +50,5 @@ data class ExpenseItemUiModel(
     val memo: String? = null,
     val paymentMethod: PaymentMethod? = null,
     val spender: ExpenseSpender? = null,
+    val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope = com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal,
 )

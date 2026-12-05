@@ -11,11 +11,12 @@ internal fun ExpenseFormUiState.withCards(
     cards: List<RegisteredCard>,
     originalCard: PaymentMethod.Card? = null,
 ): ExpenseFormUiState {
-    val methods = cards.toPaymentMethods().map { method ->
+    val eligible = cards.filter { it.scope == scope }
+    val methods = eligible.toPaymentMethods().map { method ->
         // 수정 중인 원래 카드는 결제 당시 소유자·카드 정보를 유지한다.
         if (method is PaymentMethod.Card && method.cardId == originalCard?.cardId) originalCard else method
     }
-    val available = if (originalCard != null && cards.none { it.id == originalCard.cardId }) {
+    val available = if (originalCard != null && eligible.none { it.id == originalCard.cardId }) {
         methods + originalCard
     } else methods
     val selectedCard = paymentMethod as? PaymentMethod.Card

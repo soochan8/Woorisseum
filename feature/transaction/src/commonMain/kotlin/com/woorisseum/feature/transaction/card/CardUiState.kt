@@ -10,6 +10,7 @@ data class CardListUiState(
     val deleteFailed: Boolean = false,
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false,
+    val deleteError: com.woorisseum.feature.transaction.model.ExpenseOperationError? = null,
 )
 
 sealed interface CardListUiIntent {
@@ -42,6 +43,10 @@ data class CardEditorUiState(
     val ownersFailed: Boolean = false,
     val ownerRequired: Boolean = false,
     val kindRequired: Boolean = false,
+    val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope? = null,
+    val revision: Long = 0,
+    val savePending: Boolean = false,
+    val saveError: com.woorisseum.feature.transaction.model.ExpenseOperationError? = null,
 )
 
 sealed interface CardEditorUiIntent {

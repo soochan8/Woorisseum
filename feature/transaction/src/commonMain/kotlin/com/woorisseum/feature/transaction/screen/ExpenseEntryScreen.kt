@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import com.woorisseum.feature.transaction.model.ExpenseOperationError
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,7 +62,7 @@ fun ExpenseEntryScreen(
                         keyboardController?.hide()
                         onIntent(ExpenseEntryUiIntent.Submit)
                     },
-                    enabled = !state.isSaving && !state.saved && !state.form.spenderLoading,
+                    enabled = !state.isSaving && !state.saved && (!state.form.spenderLoading || state.saveError == ExpenseOperationError.PENDING),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(if (state.isSaving) Res.string.expense_saving else Res.string.expense_save)) }
             }
@@ -72,7 +73,7 @@ fun ExpenseEntryScreen(
                 .verticalScroll(rememberScrollState()).padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            ExpenseForm(state.form, { onIntent(ExpenseEntryUiIntent.FormChanged(it)) }, onOpenCards = onOpenCards, enabled = !state.isSaving && !state.saved)
+            ExpenseForm(state.form, { onIntent(ExpenseEntryUiIntent.FormChanged(it)) }, onOpenCards = onOpenCards, enabled = !state.isSaving && !state.saved && state.saveError != ExpenseOperationError.PENDING)
             state.saveError?.let { error ->
                 Text(expenseSaveErrorText(error), color = MaterialTheme.colorScheme.error)
             }

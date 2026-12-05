@@ -10,6 +10,7 @@ import com.woorisseum.core.domain.transaction.model.spenderFor
 /** 등록·수정이 공유하는 입력값과 필드 검증 상태다. 저장 결과는 포함하지 않는다. */
 data class ExpenseFormUiState(
     val date: LocalDate,
+    val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope? = com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal,
     val amountInput: String = "",
     val merchantInput: String = "",
     val memoInput: String = "",
@@ -30,7 +31,7 @@ data class ExpenseFormUiState(
     val cardOwnerMissing: Boolean get() = (paymentMethod as? PaymentMethod.Card)?.let {
         it.owner == null && it.cardId != historicalCardId
     } == true
-    val hasErrors: Boolean get() = amountError != null || paymentMethodRequired || spenderLoading || cardOwnerMissing
+    val hasErrors: Boolean get() = scope == null || amountError != null || paymentMethodRequired || spenderLoading || cardOwnerMissing
 }
 
 sealed interface ExpenseFormUiIntent {
@@ -83,7 +84,7 @@ enum class ExpenseAmountInputError { REQUIRED, INVALID_INTEGER, OUT_OF_RANGE, NO
 
 /** 검증을 통과한 입력을 업무 입력 모델로 변환한다. 저장·상태 전이는 하지 않는다. */
 internal fun ExpenseFormUiState.toNewExpense() = com.woorisseum.core.domain.transaction.model.NewExpense(
-    amount = requireNotNull(amountInput.toLongOrNull()), date = date,
+    scope = requireNotNull(scope), amount = requireNotNull(amountInput.toLongOrNull()), date = date,
     merchant = merchantInput.trim().takeIf { it.isNotEmpty() }, category = category,
     spender = paymentMethod?.spenderFor(spender), paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
 )

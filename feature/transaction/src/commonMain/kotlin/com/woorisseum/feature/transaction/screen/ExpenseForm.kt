@@ -44,6 +44,7 @@ internal fun ExpenseForm(
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        FinanceScopeLabel(state.scope)
         ExpenseAmountInput(state.amountInput, state.amountError, { onIntent(ExpenseFormUiIntent.AmountChanged(it)) }, enabled = enabled)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(Res.string.expense_spender_label), style = MaterialTheme.typography.labelLarge)

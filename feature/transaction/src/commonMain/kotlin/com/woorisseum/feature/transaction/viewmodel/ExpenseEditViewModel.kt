@@ -2,6 +2,8 @@ package com.woorisseum.feature.transaction.viewmodel
 
 import com.woorisseum.core.domain.auth.SessionRepository
 import com.woorisseum.core.domain.household.HouseholdRepository
+import com.woorisseum.core.domain.transaction.finance.*
+import kotlin.uuid.Uuid
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.common.AppResult
@@ -21,8 +23,11 @@ class ExpenseEditViewModel(
     private val expenseId: String, private val cardRepository: CardRepository,
     private val repository: ExpenseRepository,
     private val sessionRepository: SessionRepository, private val householdRepository: HouseholdRepository,
+    private val workspaceRepository: FinanceWorkspaceRepository,
 ) : ViewModel() {
+    private var requestId = Uuid.random().toString()
     private var original: Expense? = null
+    private var pendingInput: com.woorisseum.core.domain.transaction.model.NewExpense? = null
     private var cards: List<RegisteredCard> = emptyList()
     private var cardsFailed = false
     private val _uiState = MutableStateFlow(ExpenseEditUiState(expenseId, isLoading = true))
@@ -83,10 +88,12 @@ class ExpenseEditViewModel(
     fun onIntent(intent: ExpenseEditUiIntent) {
         val state = _uiState.value
         if (state.isSaving || state.saved) return
+        if (state.saveError == ExpenseOperationError.PENDING && intent != ExpenseEditUiIntent.Submit && intent != ExpenseEditUiIntent.Cancel) return
         when (intent) {
             ExpenseEditUiIntent.Reload -> if (!state.isLoading) loadExpense()
             ExpenseEditUiIntent.Cancel -> viewModelScope.launch { _effects.emit(ExpenseEditUiEffect.NavigateBack) }
             is ExpenseEditUiIntent.FormChanged -> {
+                requestId = Uuid.random().toString()
                 if (state.isLoading) return
                 if (intent.intent == ExpenseFormUiIntent.RetrySpenders) { loadPeople(); return }
                 if (intent.intent == ExpenseFormUiIntent.RetryCards) { observeCards(); return }
@@ -97,18 +104,23 @@ class ExpenseEditViewModel(
                 }
             }
             ExpenseEditUiIntent.Submit -> {
-                if (state.isLoading || !state.hasChanges || state.saveError == ExpenseOperationError.CONFLICT ||
+                if (state.isLoading || (!state.hasChanges && state.saveError != ExpenseOperationError.PENDING) || state.saveError == ExpenseOperationError.CONFLICT ||
                     state.saveError == ExpenseOperationError.NOT_FOUND) return
-                val form = state.form?.validated() ?: return
+                val retrying = state.saveError == ExpenseOperationError.PENDING && pendingInput != null
+                val form = (if (retrying) state.form else state.form?.validated()) ?: return
                 val version = original?.revision ?: return
-                _uiState.value = state.copy(form = form, isSaving = !form.hasErrors, saveError = null)
-                if (form.hasErrors) return
-                val input = form.toNewExpense()
+                _uiState.value = state.copy(form = form, isSaving = retrying || !form.hasErrors, saveError = null)
+                if (!retrying && form.hasErrors) return
+                val input = pendingInput ?: form.toNewExpense().copy(requestId = requestId)
+                pendingInput = input
                 viewModelScope.launch {
                     when (val result = repository.updateExpense(expenseId, input, version)) {
                         is AppResult.Success -> _uiState.update { it.copy(isSaving = false, saved = true) }
-                        is AppResult.Failure -> _uiState.update { it.copy(isSaving = false,
-                            saveError = result.error.toExpenseOperationError()) }
+                        is AppResult.Failure -> {
+                            val error = if (state.saveError == ExpenseOperationError.PENDING && result.error is com.woorisseum.core.domain.common.AppError.Remote) ExpenseOperationError.PENDING else result.error.toExpenseOperationError()
+                            if (error != ExpenseOperationError.PENDING) pendingInput = null
+                            _uiState.update { it.copy(isSaving = false, saveError = error) }
+                        }
                     }
                 }
             }

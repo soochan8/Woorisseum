@@ -64,7 +64,9 @@ fun CardListScreen(
                     CardLoadFailure { onIntent(CardListUiIntent.Retry) }
                 }
                 if (state.deleteFailed) item(key = "delete-error") {
-                    Text(stringResource(Res.string.card_delete_failed), color = MaterialTheme.colorScheme.error)
+                    Text(state.deleteError?.let { com.woorisseum.feature.transaction.screen.expenseErrorText(it) }
+                        ?: stringResource(Res.string.card_delete_failed), color = MaterialTheme.colorScheme.error)
+                    WoorisseumTextButton(onClick = { onIntent(CardListUiIntent.Retry) }) { Text(stringResource(Res.string.expense_retry)) }
                 }
                 items(state.cards, key = { it.id }) { card ->
                     SwipeToRevealDeleteRow(
@@ -83,6 +85,7 @@ fun CardListScreen(
                             headlineContent = { Text(card.alias) },
                             supportingContent = {
                                 Column {
+                                    com.woorisseum.feature.transaction.screen.FinanceScopeLabel(card.scope)
                                     Text(card.issuer)
                                     Text(stringResource(Res.string.card_metadata, cardKindLabel(card.kind), card.owner?.let { spenderLabel(it) } ?: stringResource(Res.string.card_owner_unset)))
                                 }
@@ -130,16 +133,17 @@ fun CardEditorScreen(
                 state.loadFailed -> CardLoadFailure { onIntent(CardEditorUiIntent.Retry) }
                 state.notFound -> Text(stringResource(Res.string.card_not_found))
                 else -> {
+                    com.woorisseum.feature.transaction.screen.FinanceScopeLabel(state.scope)
                     CardTextField(state.alias, { onIntent(CardEditorUiIntent.AliasChanged(it)) },
                         stringResource(Res.string.card_alias_label), stringResource(Res.string.card_alias_example),
-                        state.aliasRequired, !state.isSaving && !state.saved, ImeAction.Next)
+                        state.aliasRequired, !state.isSaving && !state.saved && !state.savePending, ImeAction.Next)
                     CardTextField(state.issuer, { onIntent(CardEditorUiIntent.IssuerChanged(it)) },
                         stringResource(Res.string.card_issuer_label), stringResource(Res.string.card_issuer_example),
-                        state.issuerRequired, !state.isSaving && !state.saved, ImeAction.Done)
+                        state.issuerRequired, !state.isSaving && !state.saved && !state.savePending, ImeAction.Done)
                     Text(stringResource(Res.string.card_kind_label), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CardKind.entries.forEach { kind ->
-                            WoorisseumFilterChip(selected = state.kind == kind, enabled = !state.isSaving && !state.saved,
+                            WoorisseumFilterChip(selected = state.kind == kind, enabled = !state.isSaving && !state.saved && !state.savePending,
                                 onClick = { onIntent(CardEditorUiIntent.KindSelected(kind)) }, label = { Text(cardKindLabel(kind)) })
                         }
                     }
@@ -150,7 +154,7 @@ fun CardEditorScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.availableOwners.forEach { owner ->
                                 WoorisseumFilterChip(selected = state.owner?.userId == owner.userId,
-                                    enabled = !state.isSaving && !state.saved,
+                                    enabled = !state.isSaving && !state.saved && !state.savePending,
                                     onClick = { onIntent(CardEditorUiIntent.OwnerSelected(owner.userId)) },
                                     label = { Text(spenderLabel(owner)) })
                             }
@@ -167,11 +171,13 @@ fun CardEditorScreen(
                     Text(stringResource(Res.string.card_owner_policy), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.cardId?.let { id ->
-                        WoorisseumTextButton(enabled = !state.isSaving && !state.saved,
+                        WoorisseumTextButton(enabled = !state.isSaving && !state.saved && !state.savePending,
                             onClick = { onOpenMaterials(id) }) { Text(stringResource(Res.string.card_material_title)) }
                     }
-                    if (state.saveFailed) {
-                        Text(stringResource(Res.string.card_save_failed), color = MaterialTheme.colorScheme.error)
+                    if (state.savePending) Text(stringResource(Res.string.finance_pending), color = MaterialTheme.colorScheme.error)
+                    else if (state.saveFailed) {
+                        Text(state.saveError?.let { com.woorisseum.feature.transaction.screen.expenseErrorText(it) }
+                            ?: stringResource(Res.string.card_save_failed), color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
