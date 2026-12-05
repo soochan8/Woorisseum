@@ -26,7 +26,7 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
             val dayTotal = items.totalOrNull()
             ExpenseDayUiModel(date, "", dayTotal?.amountText().orEmpty(), items.map { item ->
                 ExpenseItemUiModel(item.id, item.merchant.orEmpty(), item.amount.amountText(), item.category,
-                    paymentMethodName = "", scope = item.scope, spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)
+                    paymentMethodName = "", scope = item.scope, revision = item.revision, spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)
             }, totalAmountOverflow = dayTotal == null)
         },
     )

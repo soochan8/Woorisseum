@@ -137,9 +137,53 @@ class ExpenseListViewModel(
         viewModelScope.launch { workspaceRepository.refresh() }
     }
 
+    private var deletionTarget: Expense? = null
+    private var deletionRequestId: String? = null
+
+    /** 결과 미확정인 삭제는 화면 조건이 바뀌어도 원래 버전과 요청 ID로 재확인한다. */
+    private fun deleteExpense(id: String? = null, revision: Long? = null) {
+        val state = _uiState.value
+        if (state.deletingExpenseId != null) return
+        if (id != null) {
+            if (state.pendingDeleteId != null) return
+            val current = (cached?.second as? AppResult.Success)?.data?.firstOrNull { it.id == id } ?: return
+            if (current.revision != revision) {
+                _uiState.update { it.copy(deleteError = com.woorisseum.feature.transaction.model.ExpenseOperationError.CONFLICT) }
+                return
+            }
+            deletionTarget = current
+            deletionRequestId = kotlin.uuid.Uuid.random().toString()
+        }
+        val target = deletionTarget ?: return
+        val requestId = deletionRequestId ?: return
+        _uiState.update { it.copy(deletingExpenseId = target.id, deleteError = null) }
+        viewModelScope.launch {
+            when (val result = repository.deleteExpense(target.id,target.scope,target.revision,requestId)) {
+                is AppResult.Success -> {
+                    deletionTarget = null; deletionRequestId = null
+                    _uiState.update { it.copy(deletingExpenseId = null, pendingDeleteId = null, deleteError = null) }
+                }
+                is AppResult.Failure -> {
+                    val error = result.error.toExpenseOperationError()
+                    val pending = error == com.woorisseum.feature.transaction.model.ExpenseOperationError.PENDING ||
+                        state.pendingDeleteId != null && result.error is com.woorisseum.core.domain.common.AppError.Remote
+                    if (!pending) { deletionTarget = null; deletionRequestId = null }
+                    _uiState.update { it.copy(deletingExpenseId = null, pendingDeleteId = target.id.takeIf { pending },
+                        deleteError = if (pending) com.woorisseum.feature.transaction.model.ExpenseOperationError.PENDING else error) }
+                }
+            }
+        }
+    }
+
     fun onIntent(intent: ExpenseListUiIntent) {
         when (intent) {
-            ExpenseListUiIntent.RetryExpenses -> observeExpenses()
+            is ExpenseListUiIntent.DeleteExpense -> deleteExpense(intent.expenseId,intent.expectedRevision)
+            ExpenseListUiIntent.RetryDelete -> deleteExpense()
+            ExpenseListUiIntent.DismissDeleteError -> if (_uiState.value.pendingDeleteId == null) _uiState.update { it.copy(deleteError = null) }
+            ExpenseListUiIntent.RetryExpenses -> {
+                if (_uiState.value.pendingDeleteId == null) _uiState.update { it.copy(deleteError = null) }
+                observeExpenses()
+            }
             ExpenseListUiIntent.RetryCards -> observeCards()
             ExpenseListUiIntent.OpenSearch -> _uiState.update { if (it.isSearchOpen) it else present(it.copy(isSearchOpen = true, searchPeriod = ExpenseSearchPeriod())) }
             ExpenseListUiIntent.CloseSearch -> _uiState.update { present(it.copy(isSearchOpen = false, searchQuery = "", searchPeriod = ExpenseSearchPeriod())) }
@@ -210,6 +254,9 @@ class ExpenseListViewModel(
         return if (previousState == null) state else state.copy(
             availablePaymentMethods = previousState.availablePaymentMethods,
             cardLoadFailed = previousState.cardLoadFailed,
+            deletingExpenseId = previousState.deletingExpenseId,
+            pendingDeleteId = previousState.pendingDeleteId,
+            deleteError = previousState.deleteError,
             isSearchOpen = previousState.isSearchOpen,
             searchQuery = previousState.searchQuery,
             searchPeriod = previousState.searchPeriod,

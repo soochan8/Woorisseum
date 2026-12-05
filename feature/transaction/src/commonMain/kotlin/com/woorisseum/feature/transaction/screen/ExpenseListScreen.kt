@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.woorisseum.core.designsystem.component.SwipeToRevealDeleteRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -72,6 +74,10 @@ fun ExpenseListScreen(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var requestSearchFocus by remember { mutableStateOf(false) }
+    var revealedExpenseId by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) revealedExpenseId = null }
+    LaunchedEffect(state.month,state.searchQuery,state.filters,state.isSearchOpen) { revealedExpenseId = null }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -79,7 +85,7 @@ fun ExpenseListScreen(
         bottomBar = { if (!state.isSearchOpen) ExpenseAddBar(onClick = { onIntent(ExpenseListUiIntent.AddExpense) }) },
     ) { contentPadding ->
         // 검색창·필터도 함께 스크롤하여 좁은 화면과 키보드 표시 중에 콘텐츠가 가려지지 않게 한다.
-        LazyColumn(Modifier.fillMaxSize().padding(contentPadding), contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.fillMaxSize().padding(contentPadding), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "header", contentType = "header") {
                 ExpenseHeader(state, onIntent, onToggleSearch = {
                     if (state.isSearchOpen) {
@@ -104,6 +110,31 @@ fun ExpenseListScreen(
                 ExpenseCategoryTabs(state.filters.category) { onIntent(ExpenseListUiIntent.SelectCategory(it)) }
             }
             item(key = "filters", contentType = "filters") { ExpenseListFilterBar(state, onIntent) }
+            if (state.deletingExpenseId != null || state.deleteError != null) item(key = "delete-status") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
+                    if (state.deletingExpenseId != null) Text(stringResource(Res.string.expense_deleting))
+                    else state.deleteError?.let { error ->
+                        Text(if (state.pendingDeleteId != null) stringResource(Res.string.expense_delete_pending)
+                            else expenseErrorText(error), color = MaterialTheme.colorScheme.error)
+                        Row {
+                            if (state.pendingDeleteId != null) {
+                                WoorisseumTextButton(onClick = { onIntent(ExpenseListUiIntent.RetryDelete) }) {
+                                    Text(stringResource(Res.string.expense_delete_check))
+                                }
+                            } else {
+                                if (error == com.woorisseum.feature.transaction.model.ExpenseOperationError.CONFLICT) {
+                                    WoorisseumTextButton(onClick = { onIntent(ExpenseListUiIntent.RetryExpenses) }) {
+                                        Text(stringResource(Res.string.expense_retry))
+                                    }
+                                }
+                                WoorisseumTextButton(onClick = { onIntent(ExpenseListUiIntent.DismissDeleteError) }) {
+                                    Text(stringResource(Res.string.expense_delete_dismiss))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (state.isSearchOpen && state.isExpenseSourceReady) item(key = "search-count") {
                 Text(stringResource(Res.string.expense_search_result_count, state.dayGroups.sumOf { it.expenses.size }),
                     Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
@@ -141,7 +172,24 @@ fun ExpenseListScreen(
                 }
                 items(group.expenses, key = { "expense:${it.id}" }, contentType = { "expense-row" }) { expense ->
                     Column(Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal)) {
-                        ExpenseRow(expense) { onIntent(ExpenseListUiIntent.OpenExpense(expense.id)) }
+                        SwipeToRevealDeleteRow(itemId = expense.id, revealed = revealedExpenseId == expense.id,
+                            onReveal = { id ->
+                                if (id != null) { focusManager.clearFocus(); keyboard?.hide() }
+                                revealedExpenseId = id
+                            },
+                            deleteLabel = stringResource(Res.string.expense_delete_item,
+                                expense.merchant.ifBlank { stringResource(Res.string.expense_unknown_merchant) },expense.amountText),
+                            deleteText = stringResource(Res.string.expense_delete),
+                            enabled = state.deletingExpenseId == null && state.pendingDeleteId == null,
+                            onDelete = {
+                                revealedExpenseId = null
+                                onIntent(ExpenseListUiIntent.DeleteExpense(expense.id,expense.revision))
+                            }) {
+                            ExpenseRow(expense, enabled = state.deletingExpenseId == null) {
+                                if (revealedExpenseId == expense.id) revealedExpenseId = null
+                                else onIntent(ExpenseListUiIntent.OpenExpense(expense.id))
+                            }
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
@@ -280,9 +328,9 @@ private fun ExpenseCategoryTabs(
 }
 
 @Composable
-private fun ExpenseRow(expense: ExpenseItemUiModel, onClick: () -> Unit) {
+private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {

@@ -29,6 +29,9 @@ data class ExpenseListUiState(
     val availablePaymentMethods: List<PaymentMethod> = listOf(PaymentMethod.Cash, PaymentMethod.BankTransfer),
     val cardLoadFailed: Boolean = false,
     val dayGroups: List<ExpenseDayUiModel> = emptyList(),
+    val deletingExpenseId: String? = null,
+    val pendingDeleteId: String? = null,
+    val deleteError: ExpenseOperationError? = null,
 )
 
 /** 날짜별 헤더와 해당 날짜의 지출 행을 묶은 표시용 모델이다. */
@@ -51,4 +54,5 @@ data class ExpenseItemUiModel(
     val paymentMethod: PaymentMethod? = null,
     val spender: ExpenseSpender? = null,
     val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope = com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal,
+    val revision: Long = 0,
 )
