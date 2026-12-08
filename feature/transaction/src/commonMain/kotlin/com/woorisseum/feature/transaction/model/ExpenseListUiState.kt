@@ -30,6 +30,7 @@ data class ExpenseListUiState(
     val cardLoadFailed: Boolean = false,
     val dayGroups: List<ExpenseDayUiModel> = emptyList(),
     val tagEditor: ExpenseTagEditorUiState? = null,
+    val issuerSpending: List<CardIssuerSpendingUiModel> = emptyList(),
     val deletingExpenseId: String? = null,
     val pendingDeleteId: String? = null,
     val deleteError: ExpenseOperationError? = null,
@@ -66,3 +67,4 @@ data class ExpenseTagEditorUiState(
     val pending: Boolean = false,
     val error: ExpenseOperationError? = null,
 )
+data class CardIssuerSpendingUiModel(val issuer: String, val amountText: String, val count: Int, val overflow: Boolean)

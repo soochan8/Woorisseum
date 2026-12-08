@@ -52,3 +52,18 @@ internal fun ExpenseTagEditorDialog(state: ExpenseTagEditorUiState,onIntent:(Exp
             }
         },dismissButton = { WoorisseumTextButton(enabled=!state.isSaving,onClick={onIntent(ExpenseListUiIntent.CloseTags)}) { Text(stringResource(Res.string.expense_delete_dismiss)) } })
 }
+
+@Composable
+internal fun CardIssuerSpendingDialog(rows:List<CardIssuerSpendingUiModel>,onDismiss:()->Unit) {
+    AlertDialog(onDismissRequest=onDismiss,title={Text(stringResource(Res.string.expense_issuer_spending))},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            Text(stringResource(Res.string.expense_issuer_basis),style=MaterialTheme.typography.bodySmall)
+            if(rows.isEmpty()) Text(stringResource(Res.string.expense_issuer_empty))
+            rows.forEach { row ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text(row.issuer.ifBlank { stringResource(Res.string.expense_issuer_unknown) },Modifier.weight(1f))
+                    Text(if(row.overflow) stringResource(Res.string.expense_total_overflow) else stringResource(Res.string.expense_amount_won,row.amountText))
+                }
+            }
+        }},confirmButton={WoorisseumTextButton(onClick=onDismiss){Text(stringResource(Res.string.expense_delete_dismiss))}})
+}

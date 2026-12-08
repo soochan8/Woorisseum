@@ -19,6 +19,12 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
     val visible = expenses.filter(criteria::matches).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.id })
     val monthTotal = monthItems.totalOrNull()
     return copy(
+        issuerSpending = visible.filter { it.paymentMethod is PaymentMethod.Card }.groupBy {
+            (it.paymentMethod as PaymentMethod.Card).issuer.trim()
+        }.entries.sortedBy { it.key }.map { (issuer, rows) ->
+            val total = rows.totalOrNull()
+            CardIssuerSpendingUiModel(issuer,total?.amountText().orEmpty(),rows.size,total==null)
+        },
         isExpenseSourceReady = true,
         totalAmountText = monthTotal?.amountText().orEmpty(), totalAmountOverflow = monthTotal == null, expenseCount = monthItems.size,
         hasExpensesInMonth = monthItems.isNotEmpty(),

@@ -239,6 +239,10 @@ JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
     <string name="expense_tags_pending">태그 저장 결과를 확인하지 못했어요. 같은 요청으로 다시 확인해 주세요.</string>
     <string name="expense_tags_check">저장 결과 확인</string>
     <string name="expense_tags_server_update">공동 지출 태그를 사용하려면 서버 업데이트가 필요해요.</string>
+    <string name="expense_issuer_spending">카드사별 사용액</string>
+    <string name="expense_issuer_basis">현재 목록의 기간·필터 기준 카드 결제액이에요. 카드 실적 인정 금액과는 달라요.</string>
+    <string name="expense_issuer_empty">조건에 맞는 카드 지출이 없어요.</string>
+    <string name="expense_issuer_unknown">카드사 미지정</string>
     <string name="expense_choose_card">카드 선택</string>
     <string name="expense_no_eligible_card">이 지출에서 선택할 수 있는 카드가 없어요. 카드 관리에서 카드를 등록해 주세요.</string>
 </resources>

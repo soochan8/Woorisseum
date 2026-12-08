@@ -61,10 +61,10 @@ class ExpenseListViewModel(
         val result = cached?.takeIf { it.first == query(state) }?.second
         return when (result) {
             null -> state.copy(comparison = null, comparisonOverflow = false, isLoading = true, loadError = null, isExpenseSourceReady = false,
-                dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
+                dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, issuerSpending = emptyList())
             is AppResult.Success -> state.withExpenseResults(result.data).withComparison(result.data, people?.members.orEmpty()).copy(isLoading = false, loadError = sourceError?.toExpenseOperationError())
             is AppResult.Failure -> state.copy(comparison = null, comparisonOverflow = false, isLoading = false, loadError = result.error.toExpenseOperationError(),
-                isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false)
+                isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, issuerSpending = emptyList())
         }
     }
     private val _uiState = MutableStateFlow(present(emptyMonthState(initialMonth)))

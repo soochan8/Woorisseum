@@ -73,12 +73,14 @@ fun ExpenseListScreen(
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    var showIssuerSpending by remember { mutableStateOf(false) }
     var requestSearchFocus by remember { mutableStateOf(false) }
     var revealedExpenseId by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) revealedExpenseId = null }
     LaunchedEffect(state.month,state.searchQuery,state.filters,state.isSearchOpen) { revealedExpenseId = null }
     state.tagEditor?.let { ExpenseTagEditorDialog(it,onIntent) }
+    if(showIssuerSpending) CardIssuerSpendingDialog(state.issuerSpending) { showIssuerSpending=false }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -119,6 +121,7 @@ fun ExpenseListScreen(
                         com.woorisseum.core.designsystem.component.WoorisseumFilterChip(selected=state.filters.tag==tag,
                             onClick={onIntent(ExpenseListUiIntent.SelectTag(tag))},label={Text(expenseTagLabel(tag))})
                     }
+                    WoorisseumTextButton(enabled=state.isExpenseSourceReady,onClick={showIssuerSpending=true}) { Text(stringResource(Res.string.expense_issuer_spending)) }
                 }
             }
             if (state.deletingExpenseId != null || state.deleteError != null) item(key = "delete-status") {
