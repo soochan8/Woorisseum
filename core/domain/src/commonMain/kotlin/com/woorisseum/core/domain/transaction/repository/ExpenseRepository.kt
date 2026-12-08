@@ -41,6 +41,10 @@ interface ExpenseRepository {
     suspend fun deleteExpense(id: String, scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
         expectedRevision: Long, requestId: String): AppResult<Unit>
 
+    /** 금액·사용처 등은 그대로 두고 태그만 조건부 수정한다. 미확정 재시도는 같은 requestId를 사용한다. */
+    suspend fun setExpenseTags(id: String, scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+        tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>, expectedRevision: Long, requestId: String): AppResult<Expense>
+
     /**
      * 기간·검색어·분류·결제수단을 모두 만족하는 목록을 관찰한다. 날짜 종료일은 포함한다.
      * month와 기간이 모두 있으면 교집합이다. start > endInclusive 입력은 InvalidInput이다.

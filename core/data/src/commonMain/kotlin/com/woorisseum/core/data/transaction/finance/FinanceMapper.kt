@@ -41,10 +41,11 @@ internal fun JsonObject.toFinanceExpense(userId: String, scope: FinanceScope.Sha
     }
     val date = try { LocalDate.parse(text("date")) } catch (_: IllegalArgumentException) { throw InvalidFinanceResponse() }
     return Expense(financeId(userId,scope.householdId,remoteId()),amount,date,optionalText("merchant"),category,payment,
-        optionalText("memo"),version,spender,scope)
+        optionalText("memo"),version,spender,scope,financeTags())
 }
 
 internal fun NewExpense.financeInput(id: String, userId: String, scope: FinanceScope.Shared, version: Long? = null) = buildJsonObject {
+    put("tags",JsonArray(tags.map { JsonPrimitive(it.name) }.sortedBy { it.content }))
     put("id",id); put("amount",amount.toString());put("date",date.toString());put("category",category.name)
     put("merchant",merchant?.trim()?.takeIf(String::isNotEmpty)?.let(::JsonPrimitive) ?: JsonNull)
     put("memo",memo?.trim()?.takeIf(String::isNotEmpty)?.let(::JsonPrimitive) ?: JsonNull)
@@ -53,4 +54,15 @@ internal fun NewExpense.financeInput(id: String, userId: String, scope: FinanceS
     val card = paymentMethod as? PaymentMethod.Card
     put("card_id",card?.let { JsonPrimitive(serverId(it.cardId,userId,scope)) } ?: JsonNull)
     version?.let { put("expected_revision",it.toString()) }
+}
+
+private fun JsonObject.financeTags(): Set<ExpenseTag> {
+    val raw = get("tags") ?: return emptySet() // 이전 서버 응답·영수증은 무태그로 복원한다.
+    val array = raw as? JsonArray ?: throw InvalidFinanceResponse()
+    val values = array.map { item ->
+        val code = (item as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw InvalidFinanceResponse()
+        ExpenseTag.entries.firstOrNull { it.name == code } ?: throw InvalidFinanceResponse()
+    }
+    financeCheck(values.distinct().size == values.size)
+    return values.toSet()
 }

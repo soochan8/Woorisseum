@@ -69,10 +69,16 @@ internal class SupabaseFinanceDataSource(private val client: SupabaseClient, pri
     }
 
     suspend fun execute(command: com.woorisseum.core.data.local.FinancePendingEntity): AppResult<JsonObject> = request {
-        val response = client.postgrest.rpc("mutate_shared_finance_v1", buildJsonObject {
+        val payload = Json.parseToJsonElement(command.payload) as JsonObject
+        val tagged = command.operation == "SET_EXPENSE_TAGS" ||
+            (command.operation == "UPDATE_EXPENSE" && "tags" in payload || command.operation == "ADD_EXPENSE" && (payload["tags"] as? JsonArray)?.isNotEmpty() == true)
+        val response = try { client.postgrest.rpc(if (tagged) "mutate_shared_finance_v2" else "mutate_shared_finance_v1", buildJsonObject {
             put("p_household_id", command.householdId); put("p_request_id", command.requestId)
             put("p_operation", command.operation); put("p_input", Json.parseToJsonElement(command.payload))
-        }).decodeAs<JsonObject>()
+        }).decodeAs<JsonObject>() } catch (error: RestException) {
+            if (tagged && error.statusCode == 404) return@request AppResult.Failure(AppError.Finance(FinanceFailure.ServerUpdateRequired))
+            throw error
+        }
         if (response["ok"]?.jsonPrimitive?.booleanOrNull != true) return@request AppResult.Failure(response.failure())
         financeCheck(response.text("household_id") == command.householdId && response.text("request_id") == command.requestId &&
             response.text("operation") == command.operation && response.number("revision") > 0)

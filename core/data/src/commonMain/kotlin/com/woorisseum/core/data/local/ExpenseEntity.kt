@@ -24,4 +24,5 @@ internal data class ExpenseEntity(
     val spenderEmoji: String? = null,
     val householdId: String? = null,
     val cacheUserId: String? = null,
+    @androidx.room3.ColumnInfo(defaultValue = "''") val tags: String = "",
 )

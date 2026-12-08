@@ -33,4 +33,4 @@ enum class InvitationFailure {
 enum class ShoppingFailure { NothingToFinish, ScopeChanged, CategoryUsageChanged, PendingWrite, SavedRefreshFailed, DuplicateName, InitializationRequired, InitializationConflict }
 
 /** 공유 범위 변경과 결과 미확정 저장은 일반 입력 오류와 구분한다. */
-enum class FinanceFailure { ScopeChanged, PendingWrite }
+enum class FinanceFailure { ScopeChanged, PendingWrite, ServerUpdateRequired }

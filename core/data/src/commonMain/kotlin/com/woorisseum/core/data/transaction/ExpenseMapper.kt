@@ -26,7 +26,7 @@ internal fun Expense.toEntity(): ExpenseEntity {
             is PaymentMethod.Card -> "CARD"
         },
         cardId = card?.cardId, cardName = card?.name, cardIssuer = card?.issuer,
-        memo = memo, revision = revision,
+        memo = memo, revision = revision, tags = tags.toStorageTags(),
         householdId = (scope as? com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared)?.householdId,
         spenderId = spender?.userId, spenderName = spender?.name, spenderEmoji = spender?.emoji?.toExpenseStorageCode(),
     )
@@ -61,7 +61,7 @@ internal fun ExpenseEntity.toDomain(): Expense {
         ExpenseSpender(id, spenderName, emoji)
     }
     val payment = (paymentMethod as? PaymentMethod.Card)?.copy(owner = spender) ?: paymentMethod
-    return Expense(id, amount, date, merchant, category, payment, memo, revision, spender, householdId?.let { com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared(it) } ?: com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal)
+    return Expense(id, amount, date, merchant, category, payment, memo, revision, spender, householdId?.let { com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared(it) } ?: com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal, tags.toDomainTags())
 }
 
 /** 저장 형식을 도메인 타입으로 복원할 수 없을 때 쓰는 data 내부 오류다. */
@@ -77,4 +77,15 @@ private fun ProfileEmoji.toExpenseStorageCode(): String = when (this) {
     ProfileEmoji.Panda -> "Panda"
     ProfileEmoji.Frog -> "Frog"
     ProfileEmoji.Penguin -> "Penguin"
+}
+
+internal fun Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>.toStorageTags(): String =
+    map { it.name }.sorted().joinToString(",")
+private fun String.toDomainTags(): Set<com.woorisseum.core.domain.transaction.model.ExpenseTag> {
+    if (isEmpty()) return emptySet()
+    val values = split(",").map { code ->
+        com.woorisseum.core.domain.transaction.model.ExpenseTag.entries.firstOrNull { it.name == code } ?: throw InvalidExpenseRecord()
+    }
+    if (values.distinct().size != values.size) throw InvalidExpenseRecord()
+    return values.toSet()
 }

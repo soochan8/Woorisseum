@@ -12,10 +12,11 @@ data class ExpenseSearch(
     val start: LocalDate? = null,
     val endInclusive: LocalDate? = null,
     val paymentMethod: PaymentMethod? = null,
+    val tag: ExpenseTag? = null,
 ) {
     fun matches(expense: Expense): Boolean {
         val term = query.trim()
-        return (month == null || expense.date.year == month.year && expense.date.month == month.month) &&
+        return (tag == null || tag in expense.tags) && (month == null || expense.date.year == month.year && expense.date.month == month.month) &&
             (category == null || expense.category == category) &&
             (start == null || expense.date >= start) && (endInclusive == null || expense.date <= endInclusive) &&
             (paymentMethod == null || expense.paymentMethod.sameSelection(paymentMethod)) &&

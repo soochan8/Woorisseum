@@ -75,7 +75,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 val expense = input.toExpense(id, payment, expectedRevision + 1)
                 val row = expense.toEntity()
                 val changed = dao.update(row.id, expectedRevision, row.amount, row.dateEpochDay,
-                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji)
+                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji, row.tags)
                 if (changed == 1) AppResult.Success(expense) else AppResult.Failure(AppError.Conflict)
             }
         }
@@ -94,6 +94,18 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 if (dao.deletePersonal(id, expectedRevision) == 1) AppResult.Success(Unit) else AppResult.Failure(AppError.Conflict)
             }
         }
+    }
+
+    override suspend fun setExpenseTags(id: String, scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+        tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>, expectedRevision: Long, requestId: String): AppResult<Expense> {
+        if (scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || expectedRevision < 0 || expectedRevision == Long.MAX_VALUE) return AppResult.Failure(AppError.InvalidInput)
+        return storageResult { database.withWriteTransaction {
+            val original = dao.findById(id)?.takeIf { it.householdId == null }?.toDomain()
+                ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
+            if (original.revision != expectedRevision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+            if (dao.setPersonalTags(id,tags.toStorageTags(),expectedRevision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+            AppResult.Success(original.copy(tags = tags.toSet(),revision = expectedRevision+1))
+        } }
     }
 
     override fun observeExpenses(month: YearMonth): Flow<AppResult<List<Expense>>> =
@@ -141,7 +153,7 @@ private fun NewExpense.isValid(): Boolean {
 private fun NewExpense.toExpense(id: String, payment: PaymentMethod, revision: Long) = Expense(
     id = id, amount = amount, date = date,
     merchant = merchant?.trim()?.takeIf { it.isNotEmpty() }, category = category,
-    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision, spender = payment.spenderFor(spender),
+    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision, spender = payment.spenderFor(spender), tags = tags.toSet(),
 )
 
 /** 예상 가능한 DB 오류만 변환하며 취소·프로그래밍 오류는 전파한다. */

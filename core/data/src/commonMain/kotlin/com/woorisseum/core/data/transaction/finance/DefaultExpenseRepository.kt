@@ -86,6 +86,26 @@ internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, priv
         }
     }
 
+    override suspend fun setExpenseTags(id: String, scope: FinanceScope,
+        tags: Set<ExpenseTag>, expectedRevision: Long, requestId: String): AppResult<Expense> = financeStorage {
+        if (scope == FinanceScope.Personal) return@financeStorage local.setExpenseTags(id,scope,tags,expectedRevision,requestId)
+        val context = store.load()
+        if (context is AppResult.Failure) return@financeStorage context
+        val workspace = (context as AppResult.Success).data
+        if (workspace.scope != scope) return@financeStorage scopeChanged()
+        val user = workspace.userId ?: return@financeStorage scopeChanged()
+        val shared = scope as FinanceScope.Shared
+        val remoteId = try { serverId(id,user,shared) } catch (_: IllegalArgumentException) { return@financeStorage scopeChanged() }
+        when(val result = store.execute(shared,requestId,"SET_EXPENSE_TAGS",kotlinx.serialization.json.buildJsonObject {
+            put("id",kotlinx.serialization.json.JsonPrimitive(remoteId))
+            put("expected_revision",kotlinx.serialization.json.JsonPrimitive(expectedRevision.toString()))
+            put("tags",kotlinx.serialization.json.JsonArray(tags.map { kotlinx.serialization.json.JsonPrimitive(it.name) }.sortedBy { it.content }))
+        })) {
+            is AppResult.Failure -> result
+            is AppResult.Success -> AppResult.Success(result.data.toFinanceExpense(user,shared))
+        }
+    }
+
     override fun observeExpenses(month: YearMonth) = observeExpenses(ExpenseSearch(month=month))
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     override fun observeExpenses(search: ExpenseSearch): Flow<AppResult<List<Expense>>> = flow {

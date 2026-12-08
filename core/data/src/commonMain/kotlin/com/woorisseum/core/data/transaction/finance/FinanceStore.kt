@@ -174,7 +174,7 @@ internal class FinanceStore(
                         if (row.deleted()) db.cardDao().delete(card.id) else cacheCard(card)
                     }
                 }
-                "ADD_EXPENSE", "UPDATE_EXPENSE", "DELETE_EXPENSE" -> {
+                "ADD_EXPENSE", "UPDATE_EXPENSE", "DELETE_EXPENSE", "SET_EXPENSE_TAGS" -> {
                     val expense = row.toFinanceExpense(command.userId,scope).toEntity().copy(cacheUserId=command.userId)
                     val old = db.expenseDao().findById(expense.id)
                     if (old == null || old.revision <= expense.revision) {

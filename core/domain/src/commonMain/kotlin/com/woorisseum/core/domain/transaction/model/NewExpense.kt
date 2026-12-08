@@ -15,6 +15,7 @@ data class NewExpense(
     /** null은 기존 기록 또는 사용자 확인 실패로 아직 지정되지 않은 지출이다. */
     val spender: ExpenseSpender? = null,
     val scope: FinanceScope = FinanceScope.Personal,
+    val tags: Set<ExpenseTag> = emptySet(),
     /** 한 번의 저장을 식별하며 응답 유실 시 동일 요청으로 재시도한다. */
     val requestId: String? = null,
 )
