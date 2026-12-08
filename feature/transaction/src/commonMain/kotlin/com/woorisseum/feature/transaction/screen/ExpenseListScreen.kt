@@ -346,7 +346,6 @@ private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onT
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
-            FinanceScopeLabel(expense.scope)
             Text(
                 text = expense.merchant.ifBlank { stringResource(Res.string.expense_unknown_merchant) },
                 style = MaterialTheme.typography.bodyLarge,
