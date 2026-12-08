@@ -3,6 +3,8 @@ package com.woorisseum.feature.transaction.screen
 import com.woorisseum.core.designsystem.component.WoorisseumTextButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextField
 import com.woorisseum.core.designsystem.component.WoorisseumFilterChip
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -42,7 +44,23 @@ internal fun ExpenseForm(
     onOpenCards: () -> Unit = {},
     enabled: Boolean = true,
 ) {
+    var showCards by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    if(showCards) {
+        val cards = state.availablePaymentMethods.filterIsInstance<com.woorisseum.core.domain.transaction.model.PaymentMethod.Card>()
+        androidx.compose.material3.AlertDialog(onDismissRequest={showCards=false},
+            title={Text(stringResource(Res.string.expense_choose_card))},
+            text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(cards.isEmpty()) Text(stringResource(Res.string.expense_no_eligible_card))
+                cards.forEach { card ->
+                    WoorisseumTextButton(enabled=enabled,onClick={
+                        onIntent(ExpenseFormUiIntent.PaymentMethodSelected(card));showCards=false
+                    }) { Text(paymentLabel(card)) }
+                }
+            }},
+            confirmButton={WoorisseumTextButton(enabled=enabled,onClick={showCards=false;onOpenCards()}){Text(stringResource(Res.string.card_management_title))}},
+            dismissButton={WoorisseumTextButton(onClick={showCards=false}){Text(stringResource(Res.string.expense_delete_dismiss))}})
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         FinanceScopeLabel(state.scope)
         ExpenseAmountInput(state.amountInput, state.amountError, { onIntent(ExpenseFormUiIntent.AmountChanged(it)) }, enabled = enabled)
@@ -112,16 +130,17 @@ internal fun ExpenseForm(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(Res.string.expense_payment_label), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.availablePaymentMethods.forEach { method ->
-                    WoorisseumFilterChip(
-                        enabled = enabled,
-                        selected = state.paymentMethod == method,
+                state.availablePaymentMethods.filter { it !is com.woorisseum.core.domain.transaction.model.PaymentMethod.Card }.forEach { method ->
+                    WoorisseumFilterChip(enabled = enabled, selected = state.paymentMethod == method,
                         onClick = { onIntent(ExpenseFormUiIntent.PaymentMethodSelected(method)) },
-                        label = { Text(paymentLabel(method)) },
-                    )
+                        label = { Text(paymentLabel(method)) })
                 }
+                WoorisseumFilterChip(selected = state.paymentMethod is com.woorisseum.core.domain.transaction.model.PaymentMethod.Card,
+                    enabled = enabled, onClick = { showCards = true }, label = {
+                        Text((state.paymentMethod as? com.woorisseum.core.domain.transaction.model.PaymentMethod.Card)?.let { paymentLabel(it) }
+                            ?: stringResource(Res.string.expense_choose_card))
+                    })
             }
-            WoorisseumTextButton(onClick = onOpenCards, enabled = enabled) { Text(stringResource(Res.string.card_management_title)) }
             if (state.cardLoadFailed) {
                 Text(stringResource(Res.string.card_load_failed), color = MaterialTheme.colorScheme.error)
                 WoorisseumTextButton(onClick = { onIntent(ExpenseFormUiIntent.RetryCards) }, enabled = enabled) {
