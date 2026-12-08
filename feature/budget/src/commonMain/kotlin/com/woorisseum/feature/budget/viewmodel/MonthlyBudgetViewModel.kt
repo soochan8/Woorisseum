@@ -67,6 +67,9 @@ class MonthlyBudgetViewModel(
             }
             MonthlyBudgetUiIntent.CancelEditing -> _uiState.update { it.copy(editor = null) }
             MonthlyBudgetUiIntent.ApplyBudget -> applyBudget()
+            is MonthlyBudgetUiIntent.ViewCategory -> if (!state.isLoading && !state.loadFailed) viewModelScope.launch {
+                _effects.emit(MonthlyBudgetUiEffect.NavigateToExpenses(state.month,intent.category))
+            }
             MonthlyBudgetUiIntent.ViewExpenses -> viewModelScope.launch {
                 _effects.emit(MonthlyBudgetUiEffect.NavigateToExpenses(state.month))
             }

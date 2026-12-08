@@ -282,7 +282,7 @@ class ExpenseListViewModel(
                 _effects.emit(ExpenseListUiEffect.NavigateToAddExpense)
             }
             is ExpenseListUiIntent.ShowMonth -> _uiState.update {
-                present(emptyMonthState(intent.month, it).copy(filters = ExpenseListFilters(), isSearchOpen = false, searchQuery = "", searchPeriod = ExpenseSearchPeriod()))
+                present(emptyMonthState(intent.month, it).copy(filters = ExpenseListFilters(category = intent.category), isSearchOpen = false, searchQuery = "", searchPeriod = ExpenseSearchPeriod()))
             }
         }
     }

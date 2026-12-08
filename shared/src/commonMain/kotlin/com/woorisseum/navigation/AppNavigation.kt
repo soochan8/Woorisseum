@@ -1,5 +1,7 @@
 package com.woorisseum.navigation
 
+import com.woorisseum.core.domain.transaction.model.ExpenseCategory
+
 import com.woorisseum.feature.household.screen.TogetherRoute
 import com.woorisseum.invitation.InvitationLinks
 import com.woorisseum.invitation.rememberInvitationShare
@@ -174,8 +176,11 @@ internal fun AppNavigation() {
                         modifier = screenModifier,
                         onOpenExpense = { navController.navigate(ExpenseDetailDestination(it)) { launchSingleTop = true } },
                         onAddExpense = { navController.navigate(ExpenseEntryDestination) { launchSingleTop = true } },
-                        requestedMonth = requestedMonth?.let(YearMonth::parse),
-                        onMonthHandled = { entry.savedStateHandle[REQUESTED_EXPENSE_MONTH] = null },
+                        requestedMonth = requestedMonth?.substringBefore('|')?.let(YearMonth::parse),
+                        requestedCategory = requestedMonth?.substringAfter('|', "")?.let { code -> ExpenseCategory.entries.firstOrNull { it.name == code } },
+                        onMonthHandled = {
+                            entry.savedStateHandle[REQUESTED_EXPENSE_MONTH] = null
+                        },
                     )
                 }
             }
@@ -187,10 +192,12 @@ internal fun AppNavigation() {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides sessionEntry) {
                     MonthlyBudgetRoute(initialMonth = initialMonth, modifier = screenModifier, showBackButton = false,
                         onBack = { navController.selectTab(AppTab.Expenses) },
-                        onViewExpenses = { month ->
+                        onViewExpenses = { month, category ->
                             navController.selectTab(AppTab.Expenses)
                             // 요청은 처리 완료까지 보관한다. 일반 탭 이동은 월·필터를 변경하지 않는다.
-                            navController.getBackStackEntry<ExpenseListDestination>().savedStateHandle[REQUESTED_EXPENSE_MONTH] = month.toString()
+                            // 월·분류를 하나의 요청으로 전달해 서로 다른 선택이 섞이지 않게 한다.
+                            navController.getBackStackEntry<ExpenseListDestination>().savedStateHandle[REQUESTED_EXPENSE_MONTH] =
+                                "$month|${category?.name.orEmpty()}"
                         })
                 }
             }

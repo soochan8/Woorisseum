@@ -1,5 +1,7 @@
 package com.woorisseum.feature.transaction.screen
 
+import com.woorisseum.core.domain.transaction.model.ExpenseCategory
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,6 +25,7 @@ fun ExpenseListRoute(
     onOpenExpense: (String) -> Unit,
     initialMonth: YearMonth? = null,
     requestedMonth: YearMonth? = null,
+    requestedCategory: ExpenseCategory? = null,
     onMonthHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: ExpenseListViewModel = koinViewModel(parameters = { parametersOf(initialMonth) }),
@@ -32,9 +35,9 @@ fun ExpenseListRoute(
     val currentOnOpenExpense by rememberUpdatedState(onOpenExpense)
     val currentOnAddExpense by rememberUpdatedState(onAddExpense)
 
-    LaunchedEffect(viewModel, requestedMonth) {
+    LaunchedEffect(viewModel, requestedMonth, requestedCategory) {
         requestedMonth?.let {
-            viewModel.onIntent(ExpenseListUiIntent.ShowMonth(it))
+            viewModel.onIntent(ExpenseListUiIntent.ShowMonth(it,requestedCategory))
             onMonthHandled()
         }
     }

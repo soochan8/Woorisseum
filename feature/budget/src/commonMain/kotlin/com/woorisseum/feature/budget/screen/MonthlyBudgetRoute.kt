@@ -20,7 +20,7 @@ import org.koin.core.parameter.parametersOf
 fun MonthlyBudgetRoute(
     initialMonth: YearMonth,
     onBack: () -> Unit,
-    onViewExpenses: (YearMonth) -> Unit,
+    onViewExpenses: (YearMonth, com.woorisseum.core.domain.transaction.model.ExpenseCategory?) -> Unit,
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     viewModel: MonthlyBudgetViewModel = koinViewModel(parameters = { parametersOf(initialMonth) }),
@@ -32,7 +32,7 @@ fun MonthlyBudgetRoute(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.effects.collect { effect ->
                 when (effect) {
-                    is MonthlyBudgetUiEffect.NavigateToExpenses -> currentOnViewExpenses(effect.month)
+                    is MonthlyBudgetUiEffect.NavigateToExpenses -> currentOnViewExpenses(effect.month,effect.category)
                 }
             }
         }
