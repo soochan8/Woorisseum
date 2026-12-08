@@ -47,4 +47,12 @@
     <string name="budget_overflow">표시 범위 초과</string>
     <string name="budget_headline_overflow">지출 합계를 확인해 주세요</string>
     <string name="budget_usage_overflow">합계가 표시 범위를 넘어 잔액과 사용률을 계산할 수 없어요</string>
+    <string name="budget_chart_total">총 지출</string>
+    <string name="budget_category_open_hint">분류를 누르면 해당 월의 내역을 볼 수 있어요</string>
+    <string name="budget_chart_share">%1$s%</string>
+    <string name="budget_chart_largest">가장 큰 지출</string>
+    <string name="budget_chart_tied">가장 큰 지출 · 동률</string>
+    <string name="budget_chart_empty">아직 지출이 없어요</string>
+    <string name="budget_chart_ranking">많이 쓴 순서</string>
+    <string name="budget_chart_month_total">%1$d월에 쓴 돈</string>
 </resources>

@@ -34,6 +34,7 @@ data class BudgetCategoryUiModel(
     val sharePercentText: String?,
     val progress: Float,
     val amountOverflow: Boolean = false,
+    val isLargest: Boolean = false,
 )
 
 data class BudgetEditorUiState(

@@ -24,6 +24,8 @@ fun BudgetSummary.toUiModel(): BudgetSummaryUiModel {
         spentAmount == null -> BudgetUsage.WAITING
         else -> BudgetUsage.AVAILABLE
     }
+    // 금액순 정렬과 강조 대상은 표시 모델에서 결정한다. 동률이면 함께 강조한다.
+    val largestAmount = if (!totalOverflow) categories.mapNotNull { it.amount }.maxOrNull()?.takeIf { it > 0L } else null
     return BudgetSummaryUiModel(
         totalOverflow = totalOverflow,
         budgetAmountText = budgetAmount?.formatBudgetAmount(),
@@ -36,9 +38,10 @@ fun BudgetSummary.toUiModel(): BudgetSummaryUiModel {
         usagePercentText = usageRatio?.let { (it.coerceAtMost(9.99) * 100).roundToLong().toString() },
         isUsageAboveDisplayLimit = usageRatio?.let { it > 9.99 } == true,
         progress = usageRatio?.coerceIn(0.0, 1.0)?.toFloat() ?: 0f,
-        categories = categories.map {
+        categories = categories.sortedByDescending { it.amount ?: Long.MIN_VALUE }.map {
             BudgetCategoryUiModel(
                 category = it.category,
+                isLargest = largestAmount != null && it.amount == largestAmount,
                 amountOverflow = totalOverflow && it.amount == null,
                 amountText = it.amount?.formatBudgetAmount(),
                 sharePercentText = it.share?.let { share -> (share * 100).roundToLong().toString() },
