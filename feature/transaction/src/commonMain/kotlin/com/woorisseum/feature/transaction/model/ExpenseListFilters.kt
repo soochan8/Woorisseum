@@ -9,8 +9,9 @@ data class ExpenseListFilters(
     val category: ExpenseCategory? = null,
     val dateRange: ExpenseDateRange? = null,
     val paymentMethod: ExpensePaymentFilter? = null,
+    val tag: com.woorisseum.core.domain.transaction.model.ExpenseTag? = null,
 ) {
-    val isActive: Boolean get() = category != null || dateRange != null || paymentMethod != null
+    val isActive: Boolean get() = category != null || dateRange != null || paymentMethod != null || tag != null
 }
 
 /** 시작일·종료일을 모두 포함하는 날짜 범위다. */

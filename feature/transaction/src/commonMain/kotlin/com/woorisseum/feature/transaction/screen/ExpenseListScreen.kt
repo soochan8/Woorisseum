@@ -78,6 +78,7 @@ fun ExpenseListScreen(
     val listState = rememberLazyListState()
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) revealedExpenseId = null }
     LaunchedEffect(state.month,state.searchQuery,state.filters,state.isSearchOpen) { revealedExpenseId = null }
+    state.tagEditor?.let { ExpenseTagEditorDialog(it,onIntent) }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -110,6 +111,16 @@ fun ExpenseListScreen(
                 ExpenseCategoryTabs(state.filters.category) { onIntent(ExpenseListUiIntent.SelectCategory(it)) }
             }
             item(key = "filters", contentType = "filters") { ExpenseListFilterBar(state, onIntent) }
+            item(key = "tag-filters") {
+                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    com.woorisseum.core.designsystem.component.WoorisseumFilterChip(selected=state.filters.tag==null,
+                        onClick={onIntent(ExpenseListUiIntent.SelectTag(null))},label={Text(stringResource(Res.string.expense_tag_all))})
+                    com.woorisseum.core.domain.transaction.model.ExpenseTag.entries.forEach { tag ->
+                        com.woorisseum.core.designsystem.component.WoorisseumFilterChip(selected=state.filters.tag==tag,
+                            onClick={onIntent(ExpenseListUiIntent.SelectTag(tag))},label={Text(expenseTagLabel(tag))})
+                    }
+                }
+            }
             if (state.deletingExpenseId != null || state.deleteError != null) item(key = "delete-status") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
                     if (state.deletingExpenseId != null) Text(stringResource(Res.string.expense_deleting))
@@ -185,7 +196,7 @@ fun ExpenseListScreen(
                                 revealedExpenseId = null
                                 onIntent(ExpenseListUiIntent.DeleteExpense(expense.id,expense.revision))
                             }) {
-                            ExpenseRow(expense, enabled = state.deletingExpenseId == null) {
+                            ExpenseRow(expense, enabled = state.deletingExpenseId == null, onTags = { onIntent(ExpenseListUiIntent.OpenTags(expense.id)) }) {
                                 if (revealedExpenseId == expense.id) revealedExpenseId = null
                                 else onIntent(ExpenseListUiIntent.OpenExpense(expense.id))
                             }
@@ -328,7 +339,7 @@ private fun ExpenseCategoryTabs(
 }
 
 @Composable
-private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onClick: () -> Unit) {
+private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onTags: ()->Unit = {}, onClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -352,6 +363,10 @@ private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onC
             )
             Text(spenderLabel(expense.spender), Modifier.padding(top = 3.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            WoorisseumTextButton(enabled=enabled,onClick=onTags) {
+                Text(if(expense.tags.isEmpty()) stringResource(Res.string.expense_tags_add)
+                    else expense.tags.sortedBy { it.name }.map { expenseTagLabel(it) }.joinToString(" · "))
+            }
             expense.memo?.takeIf { it.isNotBlank() }?.let { memo ->
                 Text(memo, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

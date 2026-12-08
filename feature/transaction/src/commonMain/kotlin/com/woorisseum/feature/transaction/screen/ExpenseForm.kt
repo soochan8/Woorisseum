@@ -136,6 +136,10 @@ internal fun ExpenseForm(
                 )
             }
         }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(Res.string.expense_tags_title),style=MaterialTheme.typography.labelLarge)
+            ExpenseTagChoices(state.tags,enabled) { onIntent(ExpenseFormUiIntent.TagToggled(it)) }
+        }
         ExpenseMemoInput(state.memoInput, { onIntent(ExpenseFormUiIntent.MemoChanged(it)) }, enabled = enabled)
     }
     if (showDatePicker) {

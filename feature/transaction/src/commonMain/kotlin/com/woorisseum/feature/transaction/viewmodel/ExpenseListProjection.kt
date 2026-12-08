@@ -15,7 +15,7 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
     }
     val range = if (isSearchOpen) searchPeriod.range else filters.dateRange
     val criteria = ExpenseSearch(if (isSearchOpen) null else month, if (isSearchOpen) searchQuery else "",
-        filters.category, range?.start, range?.endInclusive, payment)
+        filters.category, range?.start, range?.endInclusive, payment, filters.tag)
     val visible = expenses.filter(criteria::matches).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.id })
     val monthTotal = monthItems.totalOrNull()
     return copy(
@@ -26,7 +26,7 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
             val dayTotal = items.totalOrNull()
             ExpenseDayUiModel(date, "", dayTotal?.amountText().orEmpty(), items.map { item ->
                 ExpenseItemUiModel(item.id, item.merchant.orEmpty(), item.amount.amountText(), item.category,
-                    paymentMethodName = "", scope = item.scope, revision = item.revision, spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)
+                    paymentMethodName = "", tags = item.tags, scope = item.scope, revision = item.revision, spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)
             }, totalAmountOverflow = dayTotal == null)
         },
     )

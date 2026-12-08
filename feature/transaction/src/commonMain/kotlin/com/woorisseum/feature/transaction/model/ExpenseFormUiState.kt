@@ -14,6 +14,7 @@ data class ExpenseFormUiState(
     val amountInput: String = "",
     val merchantInput: String = "",
     val memoInput: String = "",
+    val tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag> = emptySet(),
     val category: ExpenseCategory = ExpenseCategory.VARIABLE,
     val paymentMethod: PaymentMethod? = null,
     val availablePaymentMethods: List<PaymentMethod> = listOf(PaymentMethod.Cash, PaymentMethod.BankTransfer),
@@ -35,6 +36,7 @@ data class ExpenseFormUiState(
 }
 
 sealed interface ExpenseFormUiIntent {
+    data class TagToggled(val tag: com.woorisseum.core.domain.transaction.model.ExpenseTag) : ExpenseFormUiIntent
     data object RetrySpenders : ExpenseFormUiIntent
     data class SpenderSelected(val userId: String) : ExpenseFormUiIntent
     data object RetryCards : ExpenseFormUiIntent
@@ -48,6 +50,7 @@ sealed interface ExpenseFormUiIntent {
 
 /** 부수효과 없이 입력값만 전이한다. 제출·저장 정책은 각 ViewModel이 결정한다. */
 internal fun ExpenseFormUiState.changed(intent: ExpenseFormUiIntent): ExpenseFormUiState = when (intent) {
+    is ExpenseFormUiIntent.TagToggled -> copy(tags = if (intent.tag in tags) tags - intent.tag else tags + intent.tag)
     ExpenseFormUiIntent.RetrySpenders -> this
     is ExpenseFormUiIntent.SpenderSelected -> availableSpenders.firstOrNull { it.userId == intent.userId }
         ?.let { if (paymentMethod is PaymentMethod.Card) this else copy(spender = it, manualSpender = it) } ?: this
@@ -84,7 +87,7 @@ enum class ExpenseAmountInputError { REQUIRED, INVALID_INTEGER, OUT_OF_RANGE, NO
 
 /** 검증을 통과한 입력을 업무 입력 모델로 변환한다. 저장·상태 전이는 하지 않는다. */
 internal fun ExpenseFormUiState.toNewExpense() = com.woorisseum.core.domain.transaction.model.NewExpense(
-    scope = requireNotNull(scope), amount = requireNotNull(amountInput.toLongOrNull()), date = date,
+    tags = tags.toSet(), scope = requireNotNull(scope), amount = requireNotNull(amountInput.toLongOrNull()), date = date,
     merchant = merchantInput.trim().takeIf { it.isNotEmpty() }, category = category,
     spender = paymentMethod?.spenderFor(spender), paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
 )

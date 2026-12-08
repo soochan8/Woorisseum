@@ -137,6 +137,37 @@ class ExpenseListViewModel(
         viewModelScope.launch { workspaceRepository.refresh() }
     }
 
+    private var tagOriginal: Expense? = null
+    private var tagRequestId = kotlin.uuid.Uuid.random().toString()
+    private fun openTags(id: String) {
+        if (_uiState.value.tagEditor?.isSaving == true || _uiState.value.deletingExpenseId != null) return
+        val original = (cached?.second as? AppResult.Success)?.data?.firstOrNull { it.id == id } ?: return
+        tagOriginal = original
+        tagRequestId = kotlin.uuid.Uuid.random().toString()
+        _uiState.update { it.copy(tagEditor = com.woorisseum.feature.transaction.model.ExpenseTagEditorUiState(id,original.tags)) }
+    }
+    private fun saveTags() {
+        val editor = _uiState.value.tagEditor ?: return
+        val original = tagOriginal ?: return
+        if (editor.isSaving) return
+        if (!editor.pending && editor.tags == original.tags) { _uiState.update { it.copy(tagEditor = null) }; return }
+        val requestId = tagRequestId
+        _uiState.update { it.copy(tagEditor = editor.copy(isSaving = true,error = null)) }
+        viewModelScope.launch {
+            when(val result = repository.setExpenseTags(original.id,original.scope,editor.tags,original.revision,requestId)) {
+                is AppResult.Success -> _uiState.update { it.copy(tagEditor = null) }
+                is AppResult.Failure -> {
+                    val error = result.error.toExpenseOperationError()
+                    val pending = error == com.woorisseum.feature.transaction.model.ExpenseOperationError.PENDING ||
+                        editor.pending && result.error is com.woorisseum.core.domain.common.AppError.Remote
+                    _uiState.update { current -> current.copy(tagEditor = current.tagEditor?.copy(isSaving = false,pending = pending,
+                        error = if(pending) com.woorisseum.feature.transaction.model.ExpenseOperationError.PENDING else error)) }
+                    if (!pending) tagRequestId = kotlin.uuid.Uuid.random().toString()
+                }
+            }
+        }
+    }
+
     private var deletionTarget: Expense? = null
     private var deletionRequestId: String? = null
 
@@ -177,6 +208,20 @@ class ExpenseListViewModel(
 
     fun onIntent(intent: ExpenseListUiIntent) {
         when (intent) {
+            is ExpenseListUiIntent.SelectTag -> _uiState.update {
+                present(it.copy(isSearchOpen = intent.tag != null || it.isSearchOpen,
+                    searchPeriod = if (intent.tag != null && !it.isSearchOpen) ExpenseSearchPeriod() else it.searchPeriod,
+                    filters = if(intent.tag != null && !it.isSearchOpen) ExpenseListFilters(tag = intent.tag) else it.filters.copy(tag = intent.tag)))
+            }
+            is ExpenseListUiIntent.OpenTags -> openTags(intent.expenseId)
+            is ExpenseListUiIntent.ToggleTag -> _uiState.update { current ->
+                val editor = current.tagEditor ?: return@update current
+                if (editor.isSaving || editor.pending) current else current.copy(tagEditor = editor.copy(
+                    tags = if (intent.tag in editor.tags) editor.tags-intent.tag else editor.tags+intent.tag, error = null))
+            }
+            ExpenseListUiIntent.CloseTags -> if (_uiState.value.tagEditor?.isSaving != true) _uiState.update { it.copy(tagEditor = null) }
+            ExpenseListUiIntent.ReloadTags -> _uiState.value.tagEditor?.takeUnless { it.isSaving || it.pending }?.let { openTags(it.expenseId) }
+            ExpenseListUiIntent.SaveTags -> saveTags()
             is ExpenseListUiIntent.DeleteExpense -> deleteExpense(intent.expenseId,intent.expectedRevision)
             ExpenseListUiIntent.RetryDelete -> deleteExpense()
             ExpenseListUiIntent.DismissDeleteError -> if (_uiState.value.pendingDeleteId == null) _uiState.update { it.copy(deleteError = null) }
@@ -227,7 +272,7 @@ class ExpenseListViewModel(
             }
             ExpenseListUiIntent.ResetFilters -> _uiState.update {
                 present(if (it.isSearchOpen) it.copy(
-                    filters = it.filters.copy(category = null, paymentMethod = null), searchPeriod = ExpenseSearchPeriod())
+                    filters = it.filters.copy(category = null, paymentMethod = null, tag = null), searchPeriod = ExpenseSearchPeriod())
                     else it.copy(filters = ExpenseListFilters()))
             }
             is ExpenseListUiIntent.OpenExpense -> viewModelScope.launch {
@@ -257,6 +302,7 @@ class ExpenseListViewModel(
             deletingExpenseId = previousState.deletingExpenseId,
             pendingDeleteId = previousState.pendingDeleteId,
             deleteError = previousState.deleteError,
+            tagEditor = previousState.tagEditor,
             isSearchOpen = previousState.isSearchOpen,
             searchQuery = previousState.searchQuery,
             searchPeriod = previousState.searchPeriod,

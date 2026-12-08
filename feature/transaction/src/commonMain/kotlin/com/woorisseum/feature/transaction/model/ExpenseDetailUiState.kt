@@ -19,6 +19,7 @@ data class ExpenseDetailUiModel(
     val paymentMethod: PaymentMethod,
     val memo: String?,
     val spender: ExpenseSpender? = null,
+    val tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag> = emptySet(),
 )
 
 sealed interface ExpenseDetailUiIntent {

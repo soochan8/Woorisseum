@@ -29,6 +29,7 @@ data class ExpenseListUiState(
     val availablePaymentMethods: List<PaymentMethod> = listOf(PaymentMethod.Cash, PaymentMethod.BankTransfer),
     val cardLoadFailed: Boolean = false,
     val dayGroups: List<ExpenseDayUiModel> = emptyList(),
+    val tagEditor: ExpenseTagEditorUiState? = null,
     val deletingExpenseId: String? = null,
     val pendingDeleteId: String? = null,
     val deleteError: ExpenseOperationError? = null,
@@ -55,4 +56,13 @@ data class ExpenseItemUiModel(
     val spender: ExpenseSpender? = null,
     val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope = com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal,
     val revision: Long = 0,
+    val tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag> = emptySet(),
+)
+
+data class ExpenseTagEditorUiState(
+    val expenseId: String,
+    val tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>,
+    val isSaving: Boolean = false,
+    val pending: Boolean = false,
+    val error: ExpenseOperationError? = null,
 )

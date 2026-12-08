@@ -72,6 +72,8 @@ fun ExpenseDetailScreen(
                 Text(detail.merchant ?: stringResource(Res.string.expense_unknown_merchant),
                     style = MaterialTheme.typography.titleMedium)
                 DetailRow(stringResource(Res.string.expense_spender_label), spenderLabel(detail.spender))
+                if(detail.tags.isNotEmpty()) DetailRow(stringResource(Res.string.expense_tags_title),
+                    detail.tags.sortedBy { it.name }.map { expenseTagLabel(it) }.joinToString(" · "))
                 DetailRow(stringResource(Res.string.expense_date_label),
                     stringResource(Res.string.expense_date_value, detail.date.year, detail.date.month.number, detail.date.day))
                 DetailRow(stringResource(Res.string.expense_category_label), stringResource(when (detail.category) {

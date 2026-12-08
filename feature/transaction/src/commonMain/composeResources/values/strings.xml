@@ -230,5 +230,13 @@ JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
     <string name="expense_delete_pending">삭제 결과를 확인하지 못했어요. 같은 요청으로 삭제 결과를 다시 확인해 주세요.</string>
     <string name="expense_delete_check">삭제 결과 확인</string>
     <string name="expense_delete_dismiss">닫기</string>
+    <string name="expense_tags_title">태그 (선택)</string>
+    <string name="expense_tag_reducible">줄일 수 있는 비용</string>
+    <string name="expense_tag_fixed">고정 비용</string>
+    <string name="expense_tag_all">태그 전체</string>
+    <string name="expense_tags_add">태그 추가</string>
+    <string name="expense_tags_hint">둘 다 선택할 수 있어요. 선택을 해제하면 태그가 삭제돼요.</string>
+    <string name="expense_tags_pending">태그 저장 결과를 확인하지 못했어요. 같은 요청으로 다시 확인해 주세요.</string>
+    <string name="expense_tags_check">저장 결과 확인</string>
     <string name="expense_tags_server_update">공동 지출 태그를 사용하려면 서버 업데이트가 필요해요.</string>
 </resources>

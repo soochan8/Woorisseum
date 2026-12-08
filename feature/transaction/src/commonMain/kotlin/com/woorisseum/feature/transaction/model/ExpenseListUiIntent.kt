@@ -9,6 +9,12 @@ sealed interface ExpenseListUiIntent {
     data class DeleteExpense(val expenseId: String, val expectedRevision: Long) : ExpenseListUiIntent
     data object RetryDelete : ExpenseListUiIntent
     data object DismissDeleteError : ExpenseListUiIntent
+    data class SelectTag(val tag: com.woorisseum.core.domain.transaction.model.ExpenseTag?) : ExpenseListUiIntent
+    data class OpenTags(val expenseId: String) : ExpenseListUiIntent
+    data class ToggleTag(val tag: com.woorisseum.core.domain.transaction.model.ExpenseTag) : ExpenseListUiIntent
+    data object SaveTags : ExpenseListUiIntent
+    data object CloseTags : ExpenseListUiIntent
+    data object ReloadTags : ExpenseListUiIntent
     data object RetryExpenses : ExpenseListUiIntent
     data object RetryCards : ExpenseListUiIntent
     data object OpenSearch : ExpenseListUiIntent
