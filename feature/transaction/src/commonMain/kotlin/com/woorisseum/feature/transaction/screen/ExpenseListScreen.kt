@@ -199,7 +199,7 @@ fun ExpenseListScreen(
                                 revealedExpenseId = null
                                 onIntent(ExpenseListUiIntent.DeleteExpense(expense.id,expense.revision))
                             }) {
-                            ExpenseRow(expense, enabled = state.deletingExpenseId == null, onTags = { onIntent(ExpenseListUiIntent.OpenTags(expense.id)) }) {
+                            ExpenseRow(expense, enabled = state.deletingExpenseId == null, onTags = { focusManager.clearFocus(); keyboard?.hide(); onIntent(ExpenseListUiIntent.OpenTags(expense.id)) }) {
                                 if (revealedExpenseId == expense.id) revealedExpenseId = null
                                 else onIntent(ExpenseListUiIntent.OpenExpense(expense.id))
                             }
@@ -354,21 +354,14 @@ private fun ExpenseRow(expense: ExpenseItemUiModel, enabled: Boolean = true, onT
                 style = MaterialTheme.typography.bodyLarge,
             )
             Text(
-                text = stringResource(
-                    Res.string.expense_entry_metadata,
-                    categoryLabel(expense.category),
-                    expense.paymentMethod?.let { paymentLabel(it) } ?: expense.paymentMethodName,
-                ),
+                text = categoryLabel(expense.category),
                 modifier = Modifier.padding(top = 3.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(spenderLabel(expense.spender), Modifier.padding(top = 3.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            WoorisseumTextButton(enabled=enabled,onClick=onTags) {
-                Text(if(expense.tags.isEmpty()) stringResource(Res.string.expense_tags_add)
-                    else expense.tags.sortedBy { it.name }.map { expenseTagLabel(it) }.joinToString(" · "))
-            }
+            ExpenseRowTags(expense.tags,enabled,onTags)
             expense.memo?.takeIf { it.isNotBlank() }?.let { memo ->
                 Text(memo, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
