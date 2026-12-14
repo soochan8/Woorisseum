@@ -1,19 +1,11 @@
 <resources>
     <string name="shopping_title">장보기</string>
     <string name="shopping_back">뒤로</string>
-    <string name="shopping_temporary_notice">기기 저장</string>
-    <string name="shopping_disconnected">공유 연결 전</string>
-    <string name="shopping_presence_unavailable">상대방의 접속·편집 정보는 연결 후 확인할 수 있어요.</string>
-    <string name="shopping_viewers">%1$s님과 함께 보고 있어요</string>
-    <string name="shopping_no_viewers">함께 보는 사람이 없어요</string>
-    <string name="shopping_editing">%1$s님이 수정 중이에요</string>
-    <string name="shopping_recent_change">%1$s님이 최근 수정했어요</string>
     <string name="shopping_pending_count">살 물건 %1$d개</string>
     <string name="shopping_purchased_count">구매 완료 %1$d개</string>
     <string name="shopping_expand">펼치기</string>
     <string name="shopping_collapse">접기</string>
     <string name="shopping_empty_title">살 물건을 적어 보세요</string>
-    <string name="shopping_empty_description">이름만 입력해도 간단히 추가할 수 있어요</string>
     <string name="shopping_all_purchased">모두 구매했어요</string>
     <string name="shopping_quick_name">물품 이름</string>
     <string name="shopping_add">추가</string>
@@ -33,7 +25,7 @@
     <string name="shopping_delete">삭제</string>
     <string name="shopping_delete_item">%1$s 삭제</string>
     <string name="shopping_category_optional">카테고리 (선택)</string>
-    <string name="shopping_category_selection">카테고리: %1$s</string>
+    <string name="shopping_category_selection">%1$s</string>
     <string name="shopping_category_all">전체</string>
     <string name="shopping_category_none">미분류</string>
     <string name="shopping_category_produce">채소·과일</string>
@@ -47,15 +39,13 @@
     <string name="shopping_finish_title">장보기를 마칠까요?</string>
     <string name="shopping_finish_description">구매한 %1$d개를 기록에 남겨요. 남은 %2$d개는 목록에 유지돼요.</string>
     <string name="shopping_finish">마치기</string>
-    <string name="shopping_history_count">기록 %1$d</string>
     <string name="shopping_history_title">장보기 기록</string>
     <string name="shopping_history_notice">지출은 자동 등록되지 않아요.</string>
     <string name="shopping_history_empty">아직 마친 장보기가 없어요</string>
     <string name="shopping_history_date">%1$d년 %2$d월 %3$d일 장보기 · %4$s:%5$s</string>
     <string name="shopping_history_item_count">구매한 물건 %1$d개</string>
     <string name="shopping_categories_title">장보기 카테고리</string>
-    <string name="shopping_categories_notice">기기 저장</string>
-    <string name="shopping_categories_empty">아직 카테고리가 없어요. 미분류로도 물품을 추가할 수 있어요.</string>
+    <string name="shopping_categories_empty">카테고리를 추가해 보세요.</string>
     <string name="shopping_category_add">카테고리 추가</string>
     <string name="shopping_category_edit">카테고리 이름 수정</string>
     <string name="shopping_category_name">카테고리 이름</string>
@@ -72,7 +62,7 @@
     <string name="shopping_category_reorder">%1$s 순서 변경. 손잡이를 위아래로 끌어 이동하세요.</string>
     <string name="shopping_category_move_up">위로 이동</string>
     <string name="shopping_category_move_down">아래로 이동</string>
-    <string name="shopping_finish_unavailable">기록 저장 연결 전까지 장보기 마치기는 사용할 수 없어요. 구매 체크와 물품 목록은 저장돼요.</string>
+    <string name="shopping_finish_unavailable">장보기 기록을 사용할 수 없어요. 목록을 다시 불러와 주세요.</string>
     <string name="shopping_loading">장보기 목록을 불러오는 중이에요</string>
     <string name="shopping_saving">저장 중</string>
     <string name="shopping_load_error">목록을 불러오지 못했어요. 다시 시도해 주세요.</string>
@@ -82,11 +72,8 @@
     <string name="shopping_invalid_input">입력값이나 선택한 카테고리를 확인해 주세요.</string>
     <string name="shopping_retry">다시 불러오기</string>
     <string name="shopping_reload_editor">입력을 버리고 최신 내용으로 다시 열기</string>
-    <string name="shopping_shared_notice">공유 목록</string>
-    <string name="shopping_scope_notice">개인 목록은 기기에 유지돼요.</string>
-    <string name="shopping_shared_presence_unavailable">함께 연결하면 상대방의 접속·편집 위치를 확인할 수 있어요.</string>
     <string name="shopping_input_limit">이름을 입력하고 각 입력을 100자 이내로 확인해 주세요. 수량·메모는 비워도 돼요.</string>
-    <string name="shopping_network_error">인터넷 연결을 확인한 뒤 다시 불러와 주세요. 다른 저장소로 자동 전환하지 않아요.</string>
+    <string name="shopping_network_error">인터넷 연결을 확인하고 다시 시도해 주세요.</string>
     <string name="shopping_auth_error">사용자 인증을 확인하지 못했어요. 다시 불러와 주세요.</string>
     <string name="shopping_permission_error">이 목록에 접근할 수 없어요. 함께 쓰기 연결 상태를 확인해 주세요.</string>
     <string name="shopping_rate_error">요청이 많아요. 잠시 후 다시 시도해 주세요.</string>
@@ -95,18 +82,13 @@
     <string name="shopping_config_error">공유 서버 설정을 확인하지 못했어요.</string>
     <string name="shopping_scope_error">연결 상태나 목록 범위가 달라졌어요. 다시 불러온 뒤 입력을 확인해 주세요.</string>
     <string name="shopping_usage_error">이 카테고리를 사용하는 물품 수가 달라졌어요. 최신 목록에서 삭제를 다시 선택해 주세요.</string>
-    <string name="shopping_pending_write">저장 결과를 확인하지 못했어요. 닫아도 저장 요청은 취소되지 않아요. 결과를 확인할 때까지 새 저장은 잠시 멈춰요.</string>
+    <string name="shopping_pending_write">저장 결과를 확인할 때까지 새 저장을 잠시 멈췄어요.</string>
     <string name="shopping_resolve_write">저장 결과 확인</string>
     <string name="shopping_saved_refresh_failed">저장은 완료됐어요. 최신 목록만 다시 불러와 주세요.</string>
-    <string name="shopping_initialization_error">공유 목록을 준비하지 못했어요. 기존 데이터는 유지돼요. 연결 상태를 확인하고 다시 불러와 주세요.</string>
+    <string name="shopping_initialization_error">목록을 불러오지 못했어요. 다시 시도해 주세요.</string>
     <string name="shopping_close">닫기</string>
-    <string name="shopping_live">연결됨</string>
-    <string name="shopping_connecting">연결 중</string>
-    <string name="shopping_reconnecting">연결을 다시 시도하고 있어요. 연결되면 최신 목록을 불러와요.</string>
+    <string name="shopping_reconnecting">목록 갱신이 지연되고 있어요.</string>
     <string name="shopping_presence_person">%1$s %2$s</string>
-    <string name="shopping_presence_connecting">함께 보는 사람을 확인하고 있어요.</string>
-    <string name="shopping_presence_reconnecting">접속 표시를 다시 연결하고 있어요.</string>
-    <string name="shopping_presence_failed">지금은 접속·편집 위치를 확인할 수 없어요.</string>
     <string name="shopping_emoji_cat">🐱</string>
     <string name="shopping_emoji_dog">🐶</string>
     <string name="shopping_emoji_rabbit">🐰</string>
@@ -119,4 +101,5 @@
     <string name="shopping_nothing_to_finish">완료할 물품이 없어요. 상대방이 이미 마쳤거나 구매 상태가 바뀌었을 수 있어요.</string>
     <string name="shopping_refresh_history">새로고침</string>
     <string name="shopping_more_history">이전 기록 더 보기</string>
+    <string name="shopping_history_action">기록</string>
 </resources>

@@ -99,9 +99,7 @@ fun ShoppingCategoryScreen(
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item(key = "notice") { Text(stringResource(if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared) Res.string.shopping_shared_notice else Res.string.shopping_categories_notice),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
+            if (state.showStorageStatus) item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
             if (state.categoriesInitialized && !state.isLoading && state.loadError == null && state.categories.isEmpty()) item(key = "empty") {
                 Text(stringResource(Res.string.shopping_categories_empty))
             }

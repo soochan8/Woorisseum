@@ -6,8 +6,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.woorisseum.core.designsystem.component.WoorisseumSecondaryButton
+import com.woorisseum.core.designsystem.component.WoorisseumTextButton
+import androidx.compose.ui.Alignment
+import org.jetbrains.compose.resources.painterResource
 import com.woorisseum.core.designsystem.component.WoorisseumFilterChip
 import com.woorisseum.core.domain.shopping.ShoppingCategory
 import com.woorisseum.core.domain.shopping.ShoppingCategoryDefinition
@@ -21,8 +24,11 @@ import org.jetbrains.compose.resources.stringResource
 internal fun ShoppingCategorySelector(value: ShoppingCategory?, categories: List<ShoppingCategoryDefinition> = emptyList(), onBeforeOpen: () -> Unit = {}, enabled: Boolean = true, onOpenChanged: (Boolean) -> Unit = {}, onSelect: (ShoppingCategory?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        WoorisseumSecondaryButton(onClick = { onBeforeOpen(); expanded = true; onOpenChanged(true) }, enabled = enabled && categories.isNotEmpty()) {
-            Text(stringResource(Res.string.shopping_category_selection, shoppingCategoryLabel(value, categories)))
+        WoorisseumTextButton(onClick = { onBeforeOpen(); expanded = true; onOpenChanged(true) }, enabled = enabled && categories.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(Res.string.shopping_category_selection, shoppingCategoryLabel(value, categories)), modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(painterResource(Res.drawable.shopping_chevron_down), contentDescription = null, modifier = Modifier.size(16.dp))
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false; onOpenChanged(false) }) {
             DropdownMenuItem(text = { Text(shoppingCategoryLabel(null)) },

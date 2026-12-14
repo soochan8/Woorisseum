@@ -77,7 +77,7 @@ private fun ShoppingHistoryPreview() = WoorisseumTheme {
 @Preview(name = "장보기 · 입력칸 말풍선", widthDp = 390, heightDp = 844, locale = "ko")
 @Composable
 private fun ShoppingEditorPresencePreview() = WoorisseumTheme {
-    ShoppingItemEditorSheet(ShoppingItemEditorUiState(previewItems()[1]), {}, purchased = false, shared = true,
+    ShoppingItemEditorSheet(ShoppingItemEditorUiState(previewItems()[1]), {}, purchased = false,
         editingUsers = listOf(ShoppingCollaboratorUiModel("partner", "수찬",
             field = com.woorisseum.core.domain.shopping.ShoppingEditingField.Quantity)))
 }

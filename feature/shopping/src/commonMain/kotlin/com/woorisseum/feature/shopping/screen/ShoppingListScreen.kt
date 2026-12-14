@@ -4,7 +4,6 @@ import com.woorisseum.core.domain.shopping.ShoppingCategoryDefinition
 import com.woorisseum.core.designsystem.component.WoorisseumTopAppBar
 import com.woorisseum.core.designsystem.theme.WoorisseumSpacing
 import com.woorisseum.core.designsystem.component.WoorisseumPrimaryButton
-import com.woorisseum.core.designsystem.component.WoorisseumSecondaryButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextField
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.woorisseum.core.designsystem.component.SwipeToRevealDeleteRow
@@ -87,13 +87,13 @@ fun ShoppingListScreen(
             navigationIcon = { if (showBackButton) WoorisseumTextButton(onClick = onBack) { Text(stringResource(Res.string.shopping_back)) } },
             actions = {
                 WoorisseumTextButton(onClick = { hideKeyboard(); onOpenHistory() }) {
-                    Text(stringResource(Res.string.shopping_history_count, state.tripCount))
+                    Text(stringResource(Res.string.shopping_history_action))
                 }
             }) },
         bottomBar = {
             WoorisseumBottomActionBar {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ShoppingCategorySelector(state.quickCategory, categories = state.categories, onBeforeOpen = hideKeyboard) { onIntent(ShoppingListUiIntent.QuickCategoryChanged(it)) }
+                    ShoppingCategorySelector(state.quickCategory, categories = state.categories, onBeforeOpen = hideKeyboard, enabled = state.canWrite) { onIntent(ShoppingListUiIntent.QuickCategoryChanged(it)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         WoorisseumTextField(
                             value = state.quickNameInput, enabled = state.canWrite,
@@ -122,26 +122,9 @@ fun ShoppingListScreen(
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item(key = "notice") {
-                Text(stringResource(if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared) Res.string.shopping_shared_notice else Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
-            item(key = "presence") {
-                ShoppingPresenceHeader(state.presence)
-            }
-            item(key = "finish") {
-                WoorisseumSecondaryButton(onClick = {
-                    revealedItemId = null
-                    focus.clearFocus(); keyboard?.hide()
-                    onIntent(ShoppingListUiIntent.RequestFinish)
-                }, enabled = state.canFinish && state.canWrite && state.totalPurchasedCount > 0, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.shopping_finish_count, state.totalPurchasedCount))
-                }
-            }
-            if (!state.canFinish) item(key = "finish-unavailable") {
-                Text(stringResource(Res.string.shopping_finish_unavailable), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.showStorageStatus) item(key = "storage") { ShoppingStorageStatus(state, onIntent) }
+            if ((state.presence as? ShoppingPresenceUiState.Connected)?.viewers?.isNotEmpty() == true) {
+                item(key = "presence") { ShoppingPresenceHeader(state.presence) }
             }
             item(key = "category-filter") {
                 ShoppingCategoryFilters(state.categoryFilter, state.categories) {
@@ -151,8 +134,17 @@ fun ShoppingListScreen(
                 }
             }
             item(key = "pending-header") {
-                Text(stringResource(Res.string.shopping_pending_count, pending.size),
-                    style = MaterialTheme.typography.titleMedium)
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(Res.string.shopping_pending_count, pending.size), style = MaterialTheme.typography.titleMedium)
+                    if (state.canFinish && state.totalPurchasedCount > 0) {
+                        WoorisseumTextButton(enabled = state.canWrite, onClick = {
+                            revealedItemId = null
+                            hideKeyboard()
+                            onIntent(ShoppingListUiIntent.RequestFinish)
+                        }) { Text(stringResource(Res.string.shopping_finish_count, state.totalPurchasedCount)) }
+                    }
+                }
             }
             if (pending.isEmpty() && !state.isLoading && state.loadError == null) {
                 item(key = "empty") {
@@ -167,7 +159,7 @@ fun ShoppingListScreen(
             }
             items(pending, key = { it.id }) { item -> ShoppingItemRow(item, state.presence, onIntent,
                     revealed = revealedItemId == item.id, onReveal = onRevealItem, onBeforeAction = hideKeyboard, categories = state.categories, enabled = state.canWrite) }
-            item(key = "purchased-header") {
+            if (purchased.isNotEmpty()) item(key = "purchased-header") {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 WoorisseumTextButton(onClick = { revealedItemId = null; onIntent(ShoppingListUiIntent.TogglePurchasedSection) }, enabled = purchased.isNotEmpty()) {
                     Text(stringResource(Res.string.shopping_purchased_count, purchased.size))
@@ -219,29 +211,23 @@ private fun ShoppingItemRow(item: ShoppingItem, presence: ShoppingPresenceUiStat
                 item.category?.let { Text(shoppingCategoryLabel(it, categories),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
                 item.memo?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-                if (editing.isEmpty() && recent != null) Text(stringResource(Res.string.shopping_recent_change, recent.displayName),
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
 }
 
+/** 실제 함께 보는 사람이 있을 때만 작은 프로필 칩으로 표시한다. */
 @Composable
 internal fun ShoppingPresenceHeader(presence: ShoppingPresenceUiState) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        when (presence) {
-            ShoppingPresenceUiState.NotConnected -> {
-                Text(stringResource(Res.string.shopping_disconnected), style = MaterialTheme.typography.labelLarge)
-                Text(stringResource(Res.string.shopping_shared_presence_unavailable), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val viewers = (presence as? ShoppingPresenceUiState.Connected)?.viewers.orEmpty()
+    if (viewers.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        viewers.forEach { user ->
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Text(stringResource(Res.string.shopping_presence_person, stringResource(user.emoji.shoppingEmojiGlyph()), user.displayName),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            ShoppingPresenceUiState.Connecting -> Text(stringResource(Res.string.shopping_presence_connecting), style = MaterialTheme.typography.bodySmall)
-            ShoppingPresenceUiState.Reconnecting -> Text(stringResource(Res.string.shopping_presence_reconnecting), style = MaterialTheme.typography.bodySmall)
-            ShoppingPresenceUiState.Unavailable -> Text(stringResource(Res.string.shopping_presence_failed), style = MaterialTheme.typography.bodySmall)
-            is ShoppingPresenceUiState.Connected -> Text(
-                if (presence.viewers.isEmpty()) stringResource(Res.string.shopping_no_viewers)
-                else stringResource(Res.string.shopping_viewers, presence.viewers.joinToString(", ") { it.displayName }),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

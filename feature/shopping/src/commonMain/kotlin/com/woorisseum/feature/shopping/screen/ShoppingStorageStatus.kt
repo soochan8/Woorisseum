@@ -10,22 +10,24 @@ import com.woorisseum.feature.shopping.model.*
 import com.woorisseum.feature.shopping.resources.*
 import org.jetbrains.compose.resources.stringResource
 
+/** 정상 상태는 공간을 차지하지 않는다. 진행 중 작업과 복구가 필요한 상태만 표시한다. */
+internal val ShoppingListUiState.showStorageStatus: Boolean
+    get() = isLoading || isSaving || loadError != null || operationError != null ||
+        scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared &&
+        connection == com.woorisseum.core.domain.shopping.ShoppingConnection.Reconnecting
+
 @Composable
 internal fun ShoppingStorageStatus(state: ShoppingListUiState, onIntent: (ShoppingListUiIntent) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared) {
-            Text(stringResource(when (state.connection) {
-                com.woorisseum.core.domain.shopping.ShoppingConnection.Live -> Res.string.shopping_live
-                com.woorisseum.core.domain.shopping.ShoppingConnection.Reconnecting -> Res.string.shopping_reconnecting
-                else -> Res.string.shopping_connecting
-            }), style = MaterialTheme.typography.bodySmall)
+    if (!state.showStorageStatus) return
+    val errors = listOfNotNull(state.loadError, state.operationError).distinct()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.isLoading || state.isSaving) {
+            androidx.compose.material3.LinearProgressIndicator(modifier = androidx.compose.ui.Modifier.fillMaxWidth())
         }
-        if (state.scopeChanged) Text(stringResource(Res.string.shopping_scope_notice), style = MaterialTheme.typography.bodySmall)
-        if (state.isLoading || state.isSaving) Text(stringResource(if (state.isSaving) Res.string.shopping_saving else Res.string.shopping_loading), style = MaterialTheme.typography.bodySmall)
-        state.loadError?.let { ShoppingOperationError(it) }
-        state.operationError?.let { ShoppingOperationError(it) }
-        if (state.loadError != null || state.operationError != null ||
-            state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared && state.connection != com.woorisseum.core.domain.shopping.ShoppingConnection.Live) {
+        errors.forEach { ShoppingOperationError(it) }
+        if (errors.isNotEmpty() || state.connection == com.woorisseum.core.domain.shopping.ShoppingConnection.Reconnecting) {
+            if (errors.isEmpty()) Text(stringResource(Res.string.shopping_reconnecting),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ShoppingRefreshButton(state, onIntent)
         }
     }

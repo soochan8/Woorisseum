@@ -33,7 +33,7 @@ fun ShoppingListRoute(
         state.currentEditedItem?.let { current ->
             ShoppingItemEditorSheet(editor, viewModel::onIntent, purchased = current.purchased, categories = state.categories,
                 isSaving = state.isSaving, readOnly = state.operationError == com.woorisseum.feature.shopping.model.ShoppingStorageError.PENDING_WRITE,
-                shared = state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared, operationError = state.operationError,
+                operationError = state.operationError,
                 editingUsers = (state.presence as? ShoppingPresenceUiState.Connected)?.editing?.get(current.id).orEmpty())
         }
     }

@@ -30,7 +30,7 @@ internal fun ShoppingEditorBubble(user: ShoppingCollaboratorUiModel, modifier: M
     val description = stringResource(Res.string.shopping_presence_editing_description, user.displayName)
     Column(modifier.semantics { stateDescription = description }.widthIn(max = if (compact) 120.dp else 160.dp), horizontalAlignment = Alignment.End) {
         Surface(shape = RoundedCornerShape(12.dp), color = background, border = BorderStroke(1.dp, outline)) {
-            Text(stringResource(Res.string.shopping_presence_person, stringResource(user.emoji.glyph()), user.displayName),
+            Text(stringResource(Res.string.shopping_presence_person, stringResource(user.emoji.shoppingEmojiGlyph()), user.displayName),
                 Modifier.padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 2.dp else 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
         }
@@ -55,7 +55,7 @@ internal fun ShoppingPresenceField(users: List<ShoppingCollaboratorUiModel>, fie
     }
 }
 
-private fun ProfileEmoji.glyph() = when (this) {
+internal fun ProfileEmoji.shoppingEmojiGlyph() = when (this) {
     ProfileEmoji.Cat -> Res.string.shopping_emoji_cat
     ProfileEmoji.Dog -> Res.string.shopping_emoji_dog
     ProfileEmoji.Rabbit -> Res.string.shopping_emoji_rabbit

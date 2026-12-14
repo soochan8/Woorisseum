@@ -39,7 +39,6 @@ fun ShoppingItemEditorSheet(
     isSaving: Boolean = false,
     operationError: ShoppingStorageError? = null,
     readOnly: Boolean = false,
-    shared: Boolean = false,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val saving = rememberUpdatedState(isSaving)
@@ -113,8 +112,6 @@ fun ShoppingItemEditorSheet(
                             onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Memo, it.isFocused))
                         }, enabled = !isSaving && !readOnly, minLines = 2, maxLines = 5)
                 }
-                Text(stringResource(if (shared) Res.string.shopping_shared_notice else Res.string.shopping_temporary_notice), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 operationError?.let { error ->
                     ShoppingOperationError(error)
                     WoorisseumTextButton(onClick = { onIntent(ShoppingListUiIntent.Retry) }, enabled = !isSaving) {
