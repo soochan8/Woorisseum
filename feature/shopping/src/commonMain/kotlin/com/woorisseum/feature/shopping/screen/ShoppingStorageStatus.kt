@@ -24,7 +24,10 @@ internal fun ShoppingStorageStatus(state: ShoppingListUiState, onIntent: (Shoppi
         if (state.isLoading || state.isSaving) Text(stringResource(if (state.isSaving) Res.string.shopping_saving else Res.string.shopping_loading), style = MaterialTheme.typography.bodySmall)
         state.loadError?.let { ShoppingOperationError(it) }
         state.operationError?.let { ShoppingOperationError(it) }
-        ShoppingRefreshButton(state, onIntent)
+        if (state.loadError != null || state.operationError != null ||
+            state.scope is com.woorisseum.core.domain.shopping.ShoppingScope.Shared && state.connection != com.woorisseum.core.domain.shopping.ShoppingConnection.Live) {
+            ShoppingRefreshButton(state, onIntent)
+        }
     }
 }
 

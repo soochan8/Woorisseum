@@ -87,8 +87,7 @@ fun FixedExpenseEditorScreen(
                     onValueChange = { onIntent(FixedExpenseEditorUiIntent.NameChanged(it)) },
                     label = { Text(stringResource(if (form.type == FixedExpenseType.OTHER)
                         Res.string.fixed_expense_name_other_label else Res.string.fixed_expense_name_label)) },
-                    supportingText = { Text(stringResource(if (form.type == FixedExpenseType.OTHER)
-                        Res.string.fixed_expense_name_required else Res.string.fixed_expense_name_hint)) },
+                    supportingText = if (form.nameRequired) { { Text(stringResource(Res.string.fixed_expense_name_required)) } } else null,
                     isError = form.nameRequired, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
                 ExpenseAmountInput(form.amountInput, form.amountError,
@@ -99,8 +98,8 @@ fun FixedExpenseEditorScreen(
                     onValueChange = { onIntent(FixedExpenseEditorUiIntent.BillingDayChanged(it)) },
                     label = { Text(stringResource(Res.string.fixed_expense_day_label)) },
                     suffix = { Text(stringResource(Res.string.fixed_expense_day_suffix)) },
-                    supportingText = { Text(stringResource(if (form.invalidBillingDay)
-                        Res.string.fixed_expense_day_error else Res.string.fixed_expense_day_hint)) },
+                    supportingText = if (form.invalidBillingDay) { { Text(stringResource(Res.string.fixed_expense_day_error)) } }
+                        else if (form.billingDayInput.toIntOrNull()?.let { it > 28 } == true) { { Text(stringResource(Res.string.fixed_expense_day_hint)) } } else null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = form.invalidBillingDay, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 )
@@ -113,8 +112,6 @@ fun FixedExpenseEditorScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 ExpenseMemoInput(form.memoInput, { onIntent(FixedExpenseEditorUiIntent.MemoChanged(it)) }, enabled = enabled)
-                Text(stringResource(Res.string.fixed_expense_editor_notice),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 state.saveError?.let { error ->
                     Text(fixedExpenseErrorText(error), color = MaterialTheme.colorScheme.error)
                     if (error == ExpenseOperationError.CONFLICT) WoorisseumTextButton(onClick = { confirmReload = true }) {

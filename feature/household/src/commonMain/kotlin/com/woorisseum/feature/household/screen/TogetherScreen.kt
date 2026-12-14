@@ -102,7 +102,7 @@ fun TogetherScreen(
                     }
                 }
                 TogetherStep.Profile -> {
-                    Heading(Res.string.together_profile_title, Res.string.together_profile_body)
+                    Heading(Res.string.together_profile_title)
                     WoorisseumTextField(
                         value = state.name, onValueChange = { onIntent(TogetherUiIntent.ChangeName(it)) },
                         modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !(state.isSaving || state.isLoading),
@@ -165,7 +165,7 @@ fun TogetherScreen(
                     }
                 }
                 TogetherStep.Receive -> {
-                    Heading(Res.string.together_receive_title, Res.string.together_receive_body)
+                    Heading(Res.string.together_receive_title)
                     Person(state.name, state.emoji)
                     WoorisseumTextField(
                         value = state.codeInput, onValueChange = { onIntent(TogetherUiIntent.ChangeCode(it)) },
@@ -201,7 +201,7 @@ fun TogetherScreen(
                     }
                 }
                 TogetherStep.Connected -> {
-                    Heading(Res.string.together_connected_title, Res.string.together_connected_body)
+                    Heading(Res.string.together_connected_title)
                     Text(stringResource(Res.string.together_two_people), style = MaterialTheme.typography.titleMedium)
                     state.snapshot?.household?.members?.forEach { Person(it.name, it.emoji) }
                     WoorisseumSecondaryButton(onClick = { onIntent(TogetherUiIntent.EditProfile) }, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
@@ -212,17 +212,18 @@ fun TogetherScreen(
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(stringResource(Res.string.together_local_notice), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.step == TogetherStep.Start || state.step == TogetherStep.Confirmation) {
+                Text(stringResource(Res.string.together_local_notice), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 @Composable
-private fun Heading(title: StringResource, body: StringResource) {
+private fun Heading(title: StringResource, body: StringResource? = null) {
     Text(stringResource(title), style = MaterialTheme.typography.headlineSmall)
-    Text(stringResource(body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    body?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable

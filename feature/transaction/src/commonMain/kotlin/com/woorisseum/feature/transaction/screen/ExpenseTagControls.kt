@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -44,8 +45,6 @@ internal fun ExpenseTagEditorDialog(state: ExpenseTagEditorUiState,onIntent:(Exp
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=24.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(stringResource(Res.string.expense_tags_editor_title),style=MaterialTheme.typography.titleLarge)
-            Text(stringResource(Res.string.expense_tags_hint),style=MaterialTheme.typography.bodySmall,
-                color=MaterialTheme.colorScheme.onSurfaceVariant)
             ExpenseTag.entries.forEach { tag ->
                 val enabled=!state.isSaving && !state.pending
                 Row(Modifier.fillMaxWidth().toggleable(value=tag in state.tags,enabled=enabled,role=androidx.compose.ui.semantics.Role.Checkbox) {
@@ -53,8 +52,7 @@ internal fun ExpenseTagEditorDialog(state: ExpenseTagEditorUiState,onIntent:(Exp
                 }.heightIn(min=64.dp).padding(vertical=8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text(expenseTagLabel(tag),style=MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(if(tag==ExpenseTag.REDUCIBLE) Res.string.expense_tags_reducible_hint else Res.string.expense_tags_fixed_hint),
-                            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+
                     }
                     Checkbox(checked=tag in state.tags,onCheckedChange=null,enabled=enabled)
                 }
@@ -93,8 +91,8 @@ internal fun CardIssuerSpendingDialog(rows:List<CardIssuerSpendingUiModel>,onDis
 /** 목록 행에서는 짧은 칩만 표시하고 편집은 태그 하단 시트로 연결한다. */
 @Composable
 internal fun ExpenseRowTags(tags: Set<ExpenseTag>, enabled: Boolean, onEdit: () -> Unit) {
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp),
-        modifier=Modifier.padding(top=8.dp)) {
+    Row(horizontalArrangement=Arrangement.spacedBy(6.dp),
+        modifier=Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top=8.dp)) {
         if(tags.isEmpty()) {
             Surface(onClick=onEdit,enabled=enabled,
                 shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
@@ -111,7 +109,7 @@ internal fun ExpenseRowTags(tags: Set<ExpenseTag>, enabled: Boolean, onEdit: () 
             Surface(onClick=onEdit,enabled=enabled,shape=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 color=MaterialTheme.colorScheme.secondaryContainer) {
                 Text(expenseTagLabel(tag),Modifier.padding(horizontal=10.dp,vertical=6.dp),
-                    style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)
+                    style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
             }
         }
     }

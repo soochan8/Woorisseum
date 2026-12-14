@@ -105,7 +105,7 @@ fun ShoppingItemEditorSheet(
                         }, singleLine = true, enabled = !isSaving && !readOnly,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
-                        supportingText = { Text(stringResource(Res.string.shopping_quantity_hint)) })
+                        placeholder = { Text(stringResource(Res.string.shopping_quantity_hint)) })
                 }
                 ShoppingPresenceField(editingUsers, ShoppingEditingField.Memo) {
                     WoorisseumTextField(value = state.memoInput, onValueChange = { onIntent(ShoppingListUiIntent.EditMemo(it)) },

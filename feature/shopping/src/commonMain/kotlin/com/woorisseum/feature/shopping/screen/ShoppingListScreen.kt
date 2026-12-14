@@ -162,8 +162,6 @@ fun ShoppingListScreen(
                             state.categoryFilter != ShoppingCategoryFilter.All -> Res.string.shopping_category_empty
                             else -> Res.string.shopping_empty_title
                         }))
-                        if (purchased.isEmpty() && state.categoryFilter == ShoppingCategoryFilter.All) Text(stringResource(Res.string.shopping_empty_description),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

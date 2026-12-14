@@ -68,7 +68,6 @@ fun ExpenseEditScreen(
                 .padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 ExpenseForm(form, { onIntent(ExpenseEditUiIntent.FormChanged(it)) }, onOpenCards = onOpenCards, enabled = !state.isSaving && !state.saved && state.saveError != ExpenseOperationError.PENDING)
-                Text(stringResource(Res.string.expense_edit_notice), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 state.saveError?.let { error ->
                     Text(expenseSaveErrorText(error), color = MaterialTheme.colorScheme.error)
                     if (error == ExpenseOperationError.CONFLICT) {

@@ -183,9 +183,7 @@ internal fun BudgetCategoryChart(
         summary.categories.forEach { item ->
             CategorySpendingRow(item, onCategory)
         }
-        Text(stringResource(Res.string.budget_category_open_hint), style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 12.dp))
+
     }
 }
 

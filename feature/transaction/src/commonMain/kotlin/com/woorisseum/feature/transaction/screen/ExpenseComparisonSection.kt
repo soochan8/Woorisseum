@@ -109,9 +109,6 @@ private fun BouncingEmojiPrompt() {
         }
         Text(stringResource(Res.string.expense_comparison_emoji_title),
             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        Text(stringResource(Res.string.expense_comparison_emoji_description),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center)
     }
 }
 

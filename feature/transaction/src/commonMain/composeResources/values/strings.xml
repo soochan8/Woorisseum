@@ -67,7 +67,7 @@
     <string name="fixed_expense_empty_description">다른 월을 보거나 새 계획을 추가해 보세요</string>
     <string name="fixed_expense_lookup_title">고정지출 조회 준비 중이에요</string>
     <string name="fixed_expense_lookup_description">조회 연결 후 등록한 계획과 월별 예정 금액을 확인할 수 있어요.</string>
-    <string name="fixed_expense_payment_notice">납부 확인은 연결 후 제공돼요. 예정일이 지나도 자동으로 납부 처리하지 않아요.</string>
+    <string name="fixed_expense_payment_notice">납부 상태는 아직 기록하지 않아요.</string>
     <string name="fixed_expense_type_label">항목 종류</string>
     <string name="fixed_expense_type_required">항목 종류를 선택해 주세요</string>
     <string name="fixed_expense_type_rent">월세</string>
@@ -83,9 +83,9 @@
     <string name="fixed_expense_day_label">매월 결제일</string>
     <string name="fixed_expense_day_suffix">일</string>
     <string name="fixed_expense_day_error">1~31 사이의 정수를 입력해 주세요</string>
-    <string name="fixed_expense_day_hint">29~31일이 없는 달에는 해당 월의 마지막 날을 적용해요.</string>
+    <string name="fixed_expense_day_hint">없는 날짜는 그달 말일로 적용돼요.</string>
     <string name="fixed_expense_start_month">적용 시작월</string>
-    <string name="fixed_expense_repeat_hint">선택한 월부터 매월 반복되는 계획이에요.</string>
+    <string name="fixed_expense_repeat_hint">매월 반복</string>
     <string name="fixed_expense_item_meta">%1$s · %2$d월 %3$d일 예정</string>
     <string name="fixed_expense_paid">납부 완료</string>
     <string name="fixed_expense_unpaid">납부 전</string>
@@ -147,7 +147,7 @@
     <string name="fixed_expense_not_found">선택한 월에 적용할 계획이 없거나 이미 중단됐어요.</string>
     <string name="fixed_expense_conflict">다른 변경이 먼저 반영됐어요. 입력은 유지했으니 최신 계획을 확인해 주세요.</string>
     <string name="fixed_expense_invalid_input">금액·결제일·적용 월을 확인해 주세요. 기존 계획의 최초 시작월보다 앞서 적용할 수 없어요.</string>
-    <string name="fixed_expense_edit_policy">선택한 월부터 적용하고 이전 월은 보존해요. 이후에 예약한 변경이 있으면 그 변경 전까지 적용돼요.</string>
+    <string name="fixed_expense_edit_policy">이전 내역·이후 예약은 유지돼요.</string>
     <string name="fixed_expense_stop">고정지출 중단</string>
     <string name="fixed_expense_stop_confirm">%1$d년 %2$d월부터 이 계획을 중단할까요? 이전 월은 유지돼요. 입력 중인 변경은 저장하지 않으며 실제 지출 내역은 바뀌지 않아요.</string>
     <string name="expense_comparison_title">나란히 보는 소비</string>
@@ -184,14 +184,14 @@
     <string name="card_metadata">%1$s · %2$s</string>
     <string name="expense_card_owner_policy">선택한 카드 소유자의 지출로 집계해요</string>
     <string name="expense_card_owner_required">카드 관리에서 소유자를 먼저 설정해 주세요</string>
-    <string name="card_material_title">실적·혜택 가져오기</string>
+    <string name="card_material_title">실적·혜택 자료</string>
     <string name="card_material_description">상품 링크나 혜택 안내 사진을 모아 두세요. 링크와 사진을 함께 저장할 수 있어요.</string>
     <string name="card_material_link_title">상품 링크</string>
     <string name="card_material_link_hint">https://</string>
     <string name="card_material_link_help">카드 상품이나 혜택 안내 페이지 주소를 넣어 주세요.</string>
     <string name="card_material_photos_title">안내 사진 %1$d/%2$d</string>
     <string name="card_material_add_photos">사진 추가</string>
-    <string name="card_material_photos_empty">카드 앱의 실적·혜택 안내를 캡처해 첨부해 보세요.</string>
+    <string name="card_material_photos_empty">사진 추가</string>
     <string name="card_material_photo_number">사진 %1$d</string>
     <string name="card_material_remove_photo">삭제</string>
     <string name="card_material_photo_loading">불러오는 중</string>
@@ -201,7 +201,7 @@
     <string name="card_material_importing">사진을 가져오고 있어요</string>
     <string name="card_material_limits">최대 10장 · 사진당 20MiB · 합계 100MiB
 JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
-    <string name="card_material_local_notice">자료는 이 기기에만 저장돼요. OCR·AI 분석은 아직 연결되지 않았어요.</string>
+    <string name="card_material_local_notice">이 기기에 보관돼요.</string>
     <string name="card_material_save">자료 저장</string>
     <string name="card_material_saved">자료를 저장했어요</string>
     <string name="card_material_load_failed">자료를 불러오지 못했어요. 다시 시도해 주세요.</string>
@@ -235,12 +235,12 @@ JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
     <string name="expense_tag_fixed">고정 비용</string>
     <string name="expense_tag_all">태그 전체</string>
     <string name="expense_tags_add">태그 추가</string>
-    <string name="expense_tags_hint">둘 다 선택할 수 있어요. 선택을 해제하면 태그가 삭제돼요.</string>
-    <string name="expense_tags_pending">태그 저장 결과를 확인하지 못했어요. 같은 요청으로 다시 확인해 주세요.</string>
+    <string name="expense_tags_hint">여러 태그를 선택하거나 해제할 수 있어요.</string>
+    <string name="expense_tags_pending">저장 결과를 다시 확인해 주세요.</string>
     <string name="expense_tags_check">저장 결과 확인</string>
-    <string name="expense_tags_server_update">공동 지출 태그를 사용하려면 서버 업데이트가 필요해요.</string>
+    <string name="expense_tags_server_update">최신 지출 기능을 사용하려면 서버 업데이트가 필요해요.</string>
     <string name="expense_issuer_spending">카드사별 사용액</string>
-    <string name="expense_issuer_basis">현재 목록의 기간·필터 기준 카드 결제액이에요. 카드 실적 인정 금액과는 달라요.</string>
+    <string name="expense_issuer_basis">현재 기간·필터 기준 · 실적 인정 금액과 달라요.</string>
     <string name="expense_issuer_empty">조건에 맞는 카드 지출이 없어요.</string>
     <string name="expense_issuer_unknown">카드사 미지정</string>
     <string name="expense_choose_card">카드 선택</string>

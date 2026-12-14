@@ -48,8 +48,6 @@ fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifie
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item(key = "notice") { Text(stringResource(Res.string.shopping_history_notice),
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (!available && !isLoading && error == null) item(key = "unavailable") { Text(stringResource(Res.string.shopping_finish_unavailable)) }
             if (trips.isEmpty() && !isLoading && error == null && available) item(key = "empty") { Text(stringResource(Res.string.shopping_history_empty)) }
             trips.forEach { trip ->

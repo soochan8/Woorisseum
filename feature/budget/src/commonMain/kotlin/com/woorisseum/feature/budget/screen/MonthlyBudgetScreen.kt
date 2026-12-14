@@ -165,8 +165,6 @@ fun MonthlyBudgetScreen(
                         supportingText = editor.error?.let { error -> { Text(budgetErrorText(error)) } },
                     )
                     if (editor.saveFailed) Text(stringResource(Res.string.budget_save_failed), color = MaterialTheme.colorScheme.error)
-                    Text(stringResource(Res.string.budget_editor_notice),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             confirmButton = {
