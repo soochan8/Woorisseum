@@ -1,4 +1,5 @@
 package com.woorisseum.core.data.transaction.finance
+import com.woorisseum.core.data.security.*
 import com.woorisseum.core.data.local.WoorisseumDatabase
 import com.woorisseum.core.data.transaction.card.LocalCardRepository
 import com.woorisseum.core.data.transaction.card.toDomain
@@ -13,7 +14,7 @@ import kotlin.uuid.Uuid
 import kotlinx.serialization.json.*
 
 internal class DefaultCardRepository(private val db: WoorisseumDatabase, private val local: LocalCardRepository,
-    private val store: FinanceStore) : CardRepository {
+    private val store: FinanceStore, private val cipher: LocalFieldCipher) : CardRepository {
     private val sharingMutex = Mutex()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -24,14 +25,14 @@ internal class DefaultCardRepository(private val db: WoorisseumDatabase, private
         }
     }.catch { error ->
         when(error) {
-            is androidx.sqlite.SQLiteException, is com.woorisseum.core.data.transaction.card.InvalidCardRecord -> emit(AppResult.Failure(AppError.Storage))
+            is LocalCryptoException, is androidx.sqlite.SQLiteException, is com.woorisseum.core.data.transaction.card.InvalidCardRecord -> emit(AppResult.Failure(AppError.Storage))
             else -> throw error
         }
     }
     private fun observeWorkspace(workspace: FinanceWorkspace): Flow<AppResult<List<RegisteredCard>>> = flow {
         val scope=workspace.scope as? FinanceScope.Shared
         if(scope==null) { emitAll(local.observeCards()); return@flow }
-        val source=db.cardDao().observeVisible(requireNotNull(workspace.userId),scope.householdId).map { rows -> rows.map { it.toDomain() } }
+        val source=db.cardDao().observeVisible(requireNotNull(workspace.userId),scope.householdId).map { rows -> rows.map { cipher.openCard(it).toDomain() } }
         when(val refreshed=store.refresh()) {
             is AppResult.Failure -> { emit(AppResult.Success(source.first())); emit(refreshed) }
             is AppResult.Success -> Unit
@@ -51,7 +52,7 @@ internal class DefaultCardRepository(private val db: WoorisseumDatabase, private
             var connected = false
             var error: AppError? = null
             for (row in db.cardDao().personalCards()) {
-                val card = row.toDomain()
+                val card = cipher.openCard(row).toDomain()
                 var link = links.find(card.id, user, scope.householdId)
                 if (link?.sharedCardId != null) continue
                 if (link == null) {
@@ -63,10 +64,10 @@ internal class DefaultCardRepository(private val db: WoorisseumDatabase, private
                         put("owner_id",owner.userId); put("kind",kind.name)
                         put("last_four",card.lastFour?.let(::JsonPrimitive) ?: JsonNull)
                     }
-                    link = com.woorisseum.core.data.local.CardSharingEntity(card.id,user,scope.householdId,request,payload.toString())
+                    link = com.woorisseum.core.data.local.CardSharingEntity(card.id,user,scope.householdId,request,requireNotNull(cipher.seal(payload.toString(),"sharing:$request")))
                     links.insert(link)
                 }
-                val pending = link
+                val pending = link.copy(payload = requireNotNull(cipher.open(link.payload,"sharing:${link.requestId}")))
                 when (val result = store.execute(scope,pending.requestId,"ADD_CARD",Json.parseToJsonElement(pending.payload) as JsonObject)) {
                     is AppResult.Success -> {
                         val id = result.data.toFinanceCard(user,scope).id

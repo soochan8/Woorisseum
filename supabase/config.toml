@@ -1,0 +1,2 @@
+[functions.analyze-card-terms]
+verify_jwt = true

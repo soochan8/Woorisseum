@@ -1,4 +1,5 @@
 package com.woorisseum.core.data.transaction.card.material
+import com.woorisseum.core.data.security.*
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
@@ -14,7 +15,7 @@ import kotlin.uuid.Uuid
 
 /** 파일 준비 후 메타데이터를 확정한다. 실패 시 이전 자료와 참조 파일을 보존한다. */
 internal class LocalCardMaterialRepository(private val database: WoorisseumDatabase,
-    private val files: CardMaterialFileStore) : CardMaterialRepository {
+    private val files: CardMaterialFileStore, private val cipher: LocalFieldCipher) : CardMaterialRepository {
     private val dao = database.cardMaterialDao()
     // 이 저장소의 파일·임시 참조만 직렬화한다. 다른 DB 작업의 전역 잠금이 아니다.
     private val mutex = Mutex()
@@ -28,7 +29,7 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
     private suspend fun initialize() {
         if (initialized) return
         val referenced = dao.referencedPhotoIds().toSet()
-        files.ids().filter { it !in referenced }.forEach(::deleteBestEffort)
+        files.ids().forEach { if (it in referenced) files.read(it) else deleteBestEffort(it) }
         initialized = true
     }
     override suspend fun load(cardId: String): AppResult<CardMaterialDraft> = access {
@@ -37,7 +38,7 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
             if (database.cardDao().findById(cardId) == null) return@withReadTransaction AppResult.Failure(AppError.NotFound)
             val origin = materialId(cardId)
             val row = dao.find(origin)
-            AppResult.Success(CardMaterialDraft(cardId, row?.link.orEmpty(), dao.photos(origin).map { it.toDomain() }, row?.revision ?: 0, row?.termsJson?.let(::decodeCardTerms)))
+            AppResult.Success(CardMaterialDraft(cardId, cipher.open(row?.link,"material:$origin:link").orEmpty(), dao.photos(origin).map { it.copy(name=requireNotNull(cipher.open(it.name,"photo:${it.id}:name"))).toDomain() }, row?.revision ?: 0, cipher.open(row?.termsJson,"material:$origin:terms")?.let(::decodeCardTerms)))
         }
     }
     override suspend fun stagePhoto(cardId: String, sessionId: String, input: CardPhotoInput): AppResult<CardMaterialPhoto> = access {
@@ -64,7 +65,7 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
             draft.photos.any { it.byteCount <= 0 || it.byteCount > CardMaterialLimits.PHOTO_BYTES } ||
             draft.photos.sumOf { it.byteCount } > CardMaterialLimits.TOTAL_BYTES) return@access AppResult.Failure(AppError.InvalidInput)
         val oldPhotos = dao.photos(origin)
-        val allowed = oldPhotos.associate { it.id to it.toDomain() } + staged.values.filter {
+        val allowed = oldPhotos.associate { it.id to it.copy(name=requireNotNull(cipher.open(it.name,"photo:${it.id}:name"))).toDomain() } + staged.values.filter {
             it.sessionId == sessionId && it.cardId == origin
         }.associate { it.photo.id to it.photo }
         if (draft.photos.any { allowed[it.id] != it || !files.exists(it.id) }) return@access AppResult.Failure(AppError.Storage)
@@ -73,11 +74,11 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
             val original = dao.find(origin)
             if (original == null && link.isEmpty() && draft.photos.isEmpty() && draft.terms?.conditions.isNullOrEmpty()) return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
             if ((original?.revision ?: 0) != draft.revision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
-            if (original == null) dao.insert(CardMaterialEntity(origin, link, 1, draft.terms?.let(::encodeCardTerms)))
-            else if (dao.update(origin, link, draft.terms?.let(::encodeCardTerms), draft.revision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+            if (original == null) dao.insert(CardMaterialEntity(origin, requireNotNull(cipher.seal(link,"material:$origin:link")), 1, cipher.seal(draft.terms?.let(::encodeCardTerms),"material:$origin:terms")))
+            else if (dao.update(origin, requireNotNull(cipher.seal(link,"material:$origin:link")), cipher.seal(draft.terms?.let(::encodeCardTerms),"material:$origin:terms"), draft.revision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
             dao.deletePhotos(origin)
             dao.insertPhotos(draft.photos.mapIndexed { index, photo ->
-                CardMaterialPhotoEntity(photo.id, origin, photo.name, photo.mimeType, photo.byteCount, index)
+                CardMaterialPhotoEntity(photo.id, origin, requireNotNull(cipher.seal(photo.name,"photo:${photo.id}:name")), photo.mimeType, photo.byteCount, index)
             })
             AppResult.Success(draft.copy(link = link, revision = draft.revision + 1))
         }
@@ -105,7 +106,7 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
     private suspend fun <T> access(block: suspend () -> AppResult<T>): AppResult<T> = withContext(Dispatchers.IO) {
         mutex.withLock {
             try { block() }
-
+            catch (_: LocalCryptoException) { AppResult.Failure(AppError.Storage) }
             catch (_: SQLiteException) { AppResult.Failure(AppError.Storage) }
             catch (_: MaterialFileException) { AppResult.Failure(AppError.Storage) }
             catch (_: kotlinx.serialization.SerializationException) { AppResult.Failure(AppError.Storage) }

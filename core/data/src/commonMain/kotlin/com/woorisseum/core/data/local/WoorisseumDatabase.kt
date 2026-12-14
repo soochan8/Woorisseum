@@ -35,8 +35,9 @@ internal expect object WoorisseumDatabaseConstructor : RoomDatabaseConstructor<W
 
 internal const val DATABASE_NAME = "woorisseum.db"
 
-internal fun buildDatabase(builder: RoomDatabase.Builder<WoorisseumDatabase>): WoorisseumDatabase =
+internal fun buildDatabase(builder: RoomDatabase.Builder<WoorisseumDatabase>, cipher: com.woorisseum.core.data.security.LocalFieldCipher, files: com.woorisseum.core.data.transaction.card.material.CardMaterialFileStore): WoorisseumDatabase =
     builder
+        .addCallback(com.woorisseum.core.data.security.LocalPrivacyMigration(cipher, files))
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

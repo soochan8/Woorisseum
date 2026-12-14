@@ -23,11 +23,11 @@ val dataModule = module {
     }
     single { com.woorisseum.core.data.transaction.finance.SupabaseFinanceDataSource(get(), get()) }
     single { com.woorisseum.core.data.transaction.finance.FinanceStore(get(), get(), get(),
-        if (get<SupabaseConfig>().isConfigured) get<com.woorisseum.core.data.transaction.finance.SupabaseFinanceDataSource>() else null) }
+        if (get<SupabaseConfig>().isConfigured) get<com.woorisseum.core.data.transaction.finance.SupabaseFinanceDataSource>() else null, get()) }
     single<com.woorisseum.core.domain.transaction.finance.FinanceWorkspaceRepository> {
         get<com.woorisseum.core.data.transaction.finance.FinanceStore>()
     }
-    single { com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository(get(), get()) }
+    single { com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository(get(), get(), get()) }
     single<com.woorisseum.core.domain.transaction.card.material.CardMaterialRepository> {
         get<com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository>()
     }
@@ -40,8 +40,8 @@ val dataModule = module {
         if (get<SupabaseConfig>().isConfigured) get<SupabaseShoppingDataSource>() else null) }
     single<FixedExpenseRepository> { LocalFixedExpenseRepository(get()) }
     single<BudgetRepository> { LocalBudgetRepository(get<WoorisseumDatabase>().budgetDao()) }
-    single<ExpenseRepository> { com.woorisseum.core.data.transaction.finance.DefaultExpenseRepository(get(), LocalExpenseRepository(get()), get()) }
-    single<CardRepository> { com.woorisseum.core.data.transaction.finance.DefaultCardRepository(get(), LocalCardRepository(get<WoorisseumDatabase>().cardDao(), get()), get()) }
+    single<ExpenseRepository> { com.woorisseum.core.data.transaction.finance.DefaultExpenseRepository(get(), LocalExpenseRepository(get(), get()), get(), get()) }
+    single<CardRepository> { com.woorisseum.core.data.transaction.finance.DefaultCardRepository(get(), LocalCardRepository(get<WoorisseumDatabase>().cardDao(), get(), get()), get(), get()) }
 }
 
 /** IDE Preview에서만 쓰는 별도 메모리 저장소다. 운영 바인딩을 대체하지 않는다. */

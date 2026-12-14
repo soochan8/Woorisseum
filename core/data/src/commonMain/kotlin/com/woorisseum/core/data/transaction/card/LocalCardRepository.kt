@@ -1,4 +1,5 @@
 package com.woorisseum.core.data.transaction.card
+import com.woorisseum.core.data.security.*
 import androidx.sqlite.SQLiteException
 import com.woorisseum.core.data.local.CardDao
 import com.woorisseum.core.data.local.CardEntity
@@ -17,14 +18,14 @@ import kotlin.uuid.Uuid
 
 /** DB를 카드 목록의 원본으로 사용하고 저장 확정 후에만 성공을 반환한다. */
 internal class LocalCardRepository(private val dao: CardDao,
-    private val materials: com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository) : CardRepository {
+    private val materials: com.woorisseum.core.data.transaction.card.material.LocalCardMaterialRepository, private val cipher: LocalFieldCipher) : CardRepository {
     override fun observeCards(): Flow<AppResult<List<RegisteredCard>>> = dao.observeCards()
         .map<List<CardEntity>, AppResult<List<RegisteredCard>>> { rows ->
-            AppResult.Success(rows.map { it.toDomain() })
+            AppResult.Success(rows.map { cipher.openCard(it).toDomain() })
         }
         .distinctUntilChanged()
         .catch { error ->
-            if (error is SQLiteException || error is InvalidCardRecord) emit(AppResult.Failure(AppError.Storage)) else throw error
+            if (error is SQLiteException || error is InvalidCardRecord || error is LocalCryptoException) emit(AppResult.Failure(AppError.Storage)) else throw error
         }
 
     override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, lastFour: String?): AppResult<RegisteredCard> {
@@ -33,8 +34,10 @@ internal class LocalCardRepository(private val dao: CardDao,
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
         val card = RegisteredCard(Uuid.random().toString(), alias, issuer, owner, kind, lastFour = lastFour)
         return try {
-            dao.insert(card.toEntity())
+            dao.insert(cipher.sealCard(card.toEntity()))
             AppResult.Success(card)
+        } catch (_: LocalCryptoException) {
+            AppResult.Failure(AppError.Storage)
         } catch (_: SQLiteException) {
             AppResult.Failure(AppError.Storage)
         }
@@ -46,9 +49,11 @@ internal class LocalCardRepository(private val dao: CardDao,
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
         return try {
             val card = RegisteredCard(id, alias, issuer, owner, kind, lastFour = lastFour)
-            val row = card.toEntity()
-            if (dao.update(id, alias, issuer, row.ownerId, row.ownerName, row.ownerEmoji, row.kind, row.lastFour) == 1) AppResult.Success(card)
+            val row = cipher.sealCard(card.toEntity())
+            if (dao.update(id, row.alias, issuer, row.ownerId, row.ownerName, row.ownerEmoji, row.kind, row.lastFour) == 1) AppResult.Success(card)
             else AppResult.Failure(AppError.Storage)
+        } catch (_: LocalCryptoException) {
+            AppResult.Failure(AppError.Storage)
         } catch (_: SQLiteException) {
             AppResult.Failure(AppError.Storage)
         }
@@ -58,7 +63,9 @@ internal class LocalCardRepository(private val dao: CardDao,
         dao.delete(id)
         materials.cleanupDeletedCard(id)
         AppResult.Success(Unit)
-    } catch (_: SQLiteException) {
+    } catch (_: LocalCryptoException) {
+            AppResult.Failure(AppError.Storage)
+        } catch (_: SQLiteException) {
         AppResult.Failure(AppError.Storage)
     }
 

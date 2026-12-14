@@ -1,6 +1,7 @@
 package com.woorisseum.core.data.transaction.finance
 
 import com.woorisseum.core.data.local.WoorisseumDatabase
+import com.woorisseum.core.data.security.*
 import com.woorisseum.core.data.transaction.LocalExpenseRepository
 import com.woorisseum.core.data.transaction.toDomain
 import com.woorisseum.core.domain.common.*
@@ -14,7 +15,7 @@ import kotlin.uuid.Uuid
 
 /** 개인 원본은 유지하고 현재 사용자·공간의 공동 캐시만 함께 조회한다. */
 internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, private val local: LocalExpenseRepository,
-    private val store: FinanceStore) : ExpenseRepository {
+    private val store: FinanceStore, private val cipher: LocalFieldCipher) : ExpenseRepository {
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
         if (input.scope == FinanceScope.Personal) {
             val workspace = store.load()
@@ -46,7 +47,7 @@ internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, priv
         // 단건은 온라인 최신 값을 우선한다. 실패 시 확인된 같은 사용자의 캐시만 읽는다.
         val refreshed = store.refresh()
         val row = db.expenseDao().findById(id)?.takeIf { it.householdId==scope.householdId && it.cacheUserId==user }
-        row?.let { AppResult.Success(it.toDomain()) } ?: (refreshed as? AppResult.Failure) ?: AppResult.Failure(AppError.NotFound)
+        row?.let { AppResult.Success(cipher.openExpense(it).toDomain()) } ?: (refreshed as? AppResult.Failure) ?: AppResult.Failure(AppError.NotFound)
     }
     override suspend fun updateExpense(id: String, input: NewExpense, expectedRevision: Long): AppResult<Expense> {
         if (input.scope == FinanceScope.Personal) return local.updateExpense(id,input,expectedRevision)
@@ -119,7 +120,7 @@ internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, priv
         } })
     }.catch { error ->
         when (error) {
-            is androidx.sqlite.SQLiteException, is com.woorisseum.core.data.transaction.InvalidExpenseRecord -> emit(AppResult.Failure(AppError.Storage))
+            is LocalCryptoException, is androidx.sqlite.SQLiteException, is com.woorisseum.core.data.transaction.InvalidExpenseRecord -> emit(AppResult.Failure(AppError.Storage))
             else -> throw error
         }
     }
@@ -128,7 +129,7 @@ internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, priv
         val scope=workspace.scope as? FinanceScope.Shared
         if (scope==null) { emitAll(local.observeExpenses(search)); return@flow }
         val source=db.expenseDao().observeVisible(requireNotNull(workspace.userId),scope.householdId).map { rows ->
-            rows.map { it.toDomain() }.filter(search::matches)
+            rows.map { cipher.openExpense(it).toDomain() }.filter(search::matches)
         }
         emit(AppResult.Success(source.first()))
         val refreshed=store.refresh()

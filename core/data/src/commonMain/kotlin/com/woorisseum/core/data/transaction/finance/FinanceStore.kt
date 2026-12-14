@@ -1,4 +1,5 @@
 package com.woorisseum.core.data.transaction.finance
+import com.woorisseum.core.data.security.*
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
 import com.woorisseum.core.data.local.*
@@ -18,6 +19,7 @@ import kotlinx.serialization.json.*
 internal class FinanceStore(
     private val db: WoorisseumDatabase, private val sessions: SessionRepository,
     private val households: HouseholdRepository, private val remote: SupabaseFinanceDataSource?,
+    private val cipher: LocalFieldCipher,
 ) : FinanceWorkspaceRepository {
     // 공동 금융 스냅샷/미확정 명령만 보호한다. 개인 DB 작업은 이 잠금을 사용하지 않는다.
     private val mutex = Mutex()
@@ -94,7 +96,7 @@ internal class FinanceStore(
         if (expected != null && !workspace.sameScope(expected)) return@withLock scopeChanged()
         val scope = workspace.scope as? FinanceScope.Shared ?: return@withLock AppResult.Success(Unit)
         val user = requireNotNull(workspace.userId)
-        val pending = db.financeDao().pending(user)
+        val pending = readPending(user)
         if (pending != null) {
             if (pending.householdId != scope.householdId) return@withLock scopeChanged()
             val confirmed = confirm(pending)
@@ -109,7 +111,7 @@ internal class FinanceStore(
                 financeCheck(cards.distinctBy { it.id }.size == cards.size && expenses.distinctBy { it.id }.size == expenses.size)
                 db.withWriteTransaction {
                     cards.forEach { cacheCard(it) }
-                    expenses.forEach { db.expenseDao().cache(it) }
+                    expenses.forEach { db.expenseDao().cache(cipher.sealExpense(it)) }
                     val expenseIds = expenses.map { it.id }.toSet()
                     db.expenseDao().cached(user,scope.householdId).filter { it.id !in expenseIds }.forEach { db.expenseDao().deleteCached(it.id) }
                     val cardIds = cards.map { it.id }.toSet()
@@ -129,13 +131,13 @@ internal class FinanceStore(
         if (workspace.scope != scope) return@withLock scopeChanged()
         val user = requireNotNull(workspace.userId)
         val command = FinancePendingEntity(user,scope.householdId,requestId,operation,input.toString())
-        val pending = db.financeDao().pending(user)
+        val pending = readPending(user)
         if (pending != null && pending != command) {
             if (pending.householdId != scope.householdId) return@withLock scopeChanged()
             val previous = confirm(pending)
             if (previous is AppResult.Failure) return@withLock previous
         }
-        if (db.financeDao().pending(user) == null) db.financeDao().insertPending(command)
+        if (readPending(user) == null) db.financeDao().insertPending(command.copy(payload = requireNotNull(cipher.seal(command.payload,"pending:${command.userId}:${command.requestId}"))))
         confirm(command)
     } }
 
@@ -177,7 +179,7 @@ internal class FinanceStore(
                     val expense = row.toFinanceExpense(command.userId,scope).toEntity().copy(cacheUserId=command.userId)
                     val old = db.expenseDao().findById(expense.id)
                     if (old == null || old.revision <= expense.revision) {
-                        if (row.deleted()) db.expenseDao().deleteCached(expense.id) else db.expenseDao().cache(expense)
+                        if (row.deleted()) db.expenseDao().deleteCached(expense.id) else db.expenseDao().cache(cipher.sealExpense(expense))
                     }
                 }
                 else -> throw InvalidFinanceResponse()
@@ -187,7 +189,11 @@ internal class FinanceStore(
         return AppResult.Success(row)
     }
 
-    private suspend fun cacheCard(row: CardEntity) {
+    private suspend fun readPending(user: String): FinancePendingEntity? = db.financeDao().pending(user)?.let {
+        it.copy(payload = requireNotNull(cipher.open(it.payload,"pending:${it.userId}:${it.requestId}")))
+    }
+    private suspend fun cacheCard(plain: CardEntity) {
+        val row = cipher.sealCard(plain)
         val dao = db.cardDao()
         if (dao.findById(row.id) == null) dao.insert(row)
         else dao.updateCached(row.id,row.alias,row.issuer,row.ownerId,row.ownerName,row.ownerEmoji,row.kind,row.revision,row.lastFour)
@@ -197,6 +203,7 @@ internal class FinanceStore(
 internal fun scopeChanged() = AppResult.Failure(AppError.Finance(FinanceFailure.ScopeChanged))
 internal fun pendingWrite() = AppResult.Failure(AppError.Finance(FinanceFailure.PendingWrite))
 internal suspend fun <T> financeStorage(block: suspend () -> AppResult<T>): AppResult<T> = try { block()
+} catch (_: LocalCryptoException) { AppResult.Failure(AppError.Storage)
 } catch (_: SQLiteException) { AppResult.Failure(AppError.Storage)
 } catch (_: InvalidFinanceResponse) { AppResult.Failure(AppError.Remote(RemoteFailure.InvalidResponse))
 } catch (_: SerializationException) { AppResult.Failure(AppError.Remote(RemoteFailure.InvalidResponse)) }

@@ -2,6 +2,7 @@ package com.woorisseum.core.data.transaction
 
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
+import com.woorisseum.core.data.security.*
 import com.woorisseum.core.data.transaction.card.toDomain
 import com.woorisseum.core.data.transaction.card.InvalidCardRecord
 import com.woorisseum.core.domain.transaction.model.spenderFor
@@ -25,7 +26,7 @@ import kotlinx.datetime.YearMonth
 import kotlin.uuid.Uuid
 
 /** 카드 확인과 지출 저장을 같은 쓰기 트랜잭션에서 확정한다. */
-internal class LocalExpenseRepository(private val database: WoorisseumDatabase) : ExpenseRepository {
+internal class LocalExpenseRepository(private val database: WoorisseumDatabase, private val cipher: LocalFieldCipher) : ExpenseRepository {
     private val dao = database.expenseDao()
 
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
@@ -36,7 +37,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 if (input.requestId != null) {
                     try { Uuid.parse(id) } catch (_: IllegalArgumentException) { return@withWriteTransaction AppResult.Failure(AppError.InvalidInput) }
                     dao.findById(id)?.let { row ->
-                        val existing = row.toDomain()
+                        val existing = cipher.openExpense(row).toDomain()
                         val same = row.householdId == null && existing.amount == input.amount && existing.date == input.date &&
                             existing.merchant == input.merchant?.trim()?.takeIf(String::isNotEmpty) &&
                             existing.memo == input.memo?.trim()?.takeIf(String::isNotEmpty) && existing.category == input.category &&
@@ -55,14 +56,14 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
                 }
                 val expense = input.toExpense(id, payment, revision = 0)
-                dao.insert(expense.toEntity())
+                dao.insert(cipher.sealExpense(expense.toEntity()))
                 AppResult.Success(expense)
             }
         }
     }
 
     override suspend fun getExpense(id: String): AppResult<Expense> = storageResult {
-        dao.findById(id)?.takeIf { it.householdId == null }?.let { AppResult.Success(it.toDomain()) }
+        dao.findById(id)?.takeIf { it.householdId == null }?.let { AppResult.Success(cipher.openExpense(it).toDomain()) }
             ?: AppResult.Failure(AppError.NotFound)
     }
 
@@ -72,7 +73,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
         }
         return storageResult {
             database.withWriteTransaction {
-                val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { it.toDomain() }
+                val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { cipher.openExpense(it).toDomain() }
                     ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
                 if (original.revision != expectedRevision) {
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
@@ -88,7 +89,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
                 }
                 val expense = input.toExpense(id, payment, expectedRevision + 1)
-                val row = expense.toEntity()
+                val row = cipher.sealExpense(expense.toEntity())
                 val changed = dao.update(row.id, expectedRevision, row.amount, row.dateEpochDay,
                     row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji, row.tags, row.cardOwnerSnapshot)
                 if (changed == 1) AppResult.Success(expense) else AppResult.Failure(AppError.Conflict)
@@ -115,7 +116,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
         tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>, expectedRevision: Long, requestId: String): AppResult<Expense> {
         if (scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || expectedRevision < 0 || expectedRevision == Long.MAX_VALUE) return AppResult.Failure(AppError.InvalidInput)
         return storageResult { database.withWriteTransaction {
-            val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { it.toDomain() }
+            val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { cipher.openExpense(it).toDomain() }
                 ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
             if (original.revision != expectedRevision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
             if (dao.setPersonalTags(id,tags.toStorageTags(),expectedRevision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
@@ -141,11 +142,11 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
         return dao.observeExpenses(lower, upper)
             .map<List<ExpenseEntity>, AppResult<List<Expense>>> { rows ->
                 // Unicode·검색 기호 처리를 SQLite LIKE 대신 기존 domain 계약과 일치시킨다.
-                AppResult.Success(rows.map { it.toDomain() }.filter(search::matches))
+                AppResult.Success(rows.map { cipher.openExpense(it).toDomain() }.filter(search::matches))
             }
             .distinctUntilChanged()
             .catch { error ->
-                if (error is SQLiteException || error is InvalidExpenseRecord) {
+                if (error is SQLiteException || error is InvalidExpenseRecord || error is LocalCryptoException) {
                     emit(AppResult.Failure(AppError.Storage))
                 } else throw error
             }
@@ -155,7 +156,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private suspend fun resolvePayment(requested: PaymentMethod, original: PaymentMethod? = null): PaymentMethod? {
         if (requested !is PaymentMethod.Card) return requested
         if (original is PaymentMethod.Card && requested.cardId == original.cardId) return original
-        val card = database.cardDao().findById(requested.cardId)?.takeIf { it.householdId == null }?.let { it.toDomain() } ?: return null
+        val card = database.cardDao().findById(requested.cardId)?.takeIf { it.householdId == null }?.let { cipher.openCard(it).toDomain() } ?: return null
         return PaymentMethod.Card(card.id, card.alias, card.issuer, card.owner)
     }
 }
@@ -174,6 +175,8 @@ private fun NewExpense.toExpense(id: String, payment: PaymentMethod, revision: L
 /** 예상 가능한 DB 오류만 변환하며 취소·프로그래밍 오류는 전파한다. */
 private suspend fun <T> storageResult(block: suspend () -> AppResult<T>): AppResult<T> = try {
     block()
+} catch (_: LocalCryptoException) {
+    AppResult.Failure(AppError.Storage)
 } catch (_: SQLiteException) {
     AppResult.Failure(AppError.Storage)
 } catch (_: InvalidCardRecord) {
