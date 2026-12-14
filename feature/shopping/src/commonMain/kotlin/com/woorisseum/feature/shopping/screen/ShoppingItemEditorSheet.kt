@@ -50,8 +50,6 @@ fun ShoppingItemEditorSheet(
     }
     ModalBottomSheet(
         onDismissRequest = { if (!isSaving) { keyboard?.hide(); onIntent(ShoppingListUiIntent.CancelEdit) } },
-        // 내용·메모 줄 수가 변해도 Expanded 앵커의 기준 높이는 바꾸지 않는다.
-        modifier = Modifier.fillMaxHeight(0.9f),
         sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded), confirmValueChange = confirmSheetChange),
         sheetGesturesEnabled = !isSaving,
@@ -70,7 +68,8 @@ fun ShoppingItemEditorSheet(
         }
         val scrollState = rememberScrollState()
         // IME 영역은 ModalBottomSheet의 기본 contentWindowInsets에서 한 번만 처리한다.
-        Column(Modifier.fillMaxSize().pointerInput(focus, sheetKeyboard) {
+        // 높이 제한은 내부 폼에만 적용한다. 시트 자체를 제한하면 앵커가 화면 위에 잡힐 수 있다.
+        Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).pointerInput(focus, sheetKeyboard) {
             detectTapGestures(onTap = { focus.clearFocus(); sheetKeyboard?.hide() })
         }) {
             Text(stringResource(Res.string.shopping_edit_title), Modifier.padding(horizontal = 24.dp),
@@ -96,15 +95,6 @@ fun ShoppingItemEditorSheet(
                         onOpenChanged = { onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Category, it)) }) {
                         onIntent(ShoppingListUiIntent.EditCategory(it))
                     }
-                }
-                ShoppingPresenceField(editingUsers, ShoppingEditingField.Quantity) {
-                    WoorisseumTextField(value = state.quantityInput, onValueChange = { onIntent(ShoppingListUiIntent.EditQuantity(it)) },
-                        label = { Text(stringResource(Res.string.shopping_quantity)) }, modifier = Modifier.fillMaxWidth().onFocusChanged {
-                            onIntent(ShoppingListUiIntent.EditorFocusChanged(state.original.id, ShoppingEditingField.Quantity, it.isFocused))
-                        }, singleLine = true, enabled = !isSaving && !readOnly,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { hideKeyboard() }),
-                        placeholder = { Text(stringResource(Res.string.shopping_quantity_hint)) })
                 }
                 ShoppingPresenceField(editingUsers, ShoppingEditingField.Memo) {
                     WoorisseumTextField(value = state.memoInput, onValueChange = { onIntent(ShoppingListUiIntent.EditMemo(it)) },

@@ -1,11 +1,11 @@
 package com.woorisseum.feature.shopping.screen
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.woorisseum.core.designsystem.component.WoorisseumTextButton
@@ -43,16 +43,36 @@ internal fun ShoppingCategorySelector(value: ShoppingCategory?, categories: List
 }
 
 @Composable
-internal fun ShoppingCategoryFilters(selected: ShoppingCategoryFilter, categories: List<ShoppingCategoryDefinition>, onSelect: (ShoppingCategoryFilter) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WoorisseumFilterChip(selected = selected == ShoppingCategoryFilter.All,
-            onClick = { onSelect(ShoppingCategoryFilter.All) }, label = { Text(stringResource(Res.string.shopping_category_all)) })
-        WoorisseumFilterChip(selected = selected == ShoppingCategoryFilter.Uncategorized,
-            onClick = { onSelect(ShoppingCategoryFilter.Uncategorized) }, label = { Text(shoppingCategoryLabel(null)) })
-        categories.forEach { definition ->
-            val category = definition.category
-            val filter = ShoppingCategoryFilter.Category(category)
-            WoorisseumFilterChip(selected = selected == filter, onClick = { onSelect(filter) }, label = { Text(shoppingCategoryLabel(category, categories)) })
+internal fun ShoppingCategoryFilters(
+    selected: ShoppingCategoryFilter,
+    categories: List<ShoppingCategoryDefinition>,
+    onBeforeOpen: () -> Unit = {},
+    onSelect: (ShoppingCategoryFilter) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(
+        ShoppingCategoryFilter.All to stringResource(Res.string.shopping_category_all),
+        ShoppingCategoryFilter.Uncategorized to shoppingCategoryLabel(null),
+    ) + categories.map { ShoppingCategoryFilter.Category(it.category) to it.name }
+    val label = options.firstOrNull { it.first == selected }?.second
+        ?: stringResource(Res.string.shopping_category_all)
+    Box {
+        WoorisseumFilterChip(selected = selected != ShoppingCategoryFilter.All,
+            onClick = { onBeforeOpen(); expanded = true }, label = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, Modifier.widthIn(max = 240.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(painterResource(Res.drawable.shopping_chevron_down), null, Modifier.size(16.dp))
+                }
+            })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false },
+            modifier = Modifier.widthIn(min = 200.dp, max = 320.dp).heightIn(max = 320.dp)) {
+            options.forEach { (filter, name) ->
+                val isSelected = selected == filter
+                DropdownMenuItem(text = { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+                    modifier = Modifier.semantics { this.selected = isSelected },
+                    leadingIcon = { RadioButton(selected = isSelected, onClick = null) },
+                    onClick = { expanded = false; onSelect(filter) })
+            }
         }
     }
 }

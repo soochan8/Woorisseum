@@ -127,7 +127,8 @@ fun ShoppingListScreen(
                 item(key = "presence") { ShoppingPresenceHeader(state.presence) }
             }
             item(key = "category-filter") {
-                ShoppingCategoryFilters(state.categoryFilter, state.categories) {
+                ShoppingCategoryFilters(state.categoryFilter, state.categories,
+                    onBeforeOpen = { revealedItemId = null; hideKeyboard() }) {
                     revealedItemId = null
                     hideKeyboard()
                     onIntent(ShoppingListUiIntent.CategoryFilterChanged(it))
