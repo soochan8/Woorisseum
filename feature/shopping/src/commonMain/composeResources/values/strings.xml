@@ -102,4 +102,13 @@
     <string name="shopping_refresh_history">새로고침</string>
     <string name="shopping_more_history">이전 기록 더 보기</string>
     <string name="shopping_history_action">기록</string>
+    <string name="shopping_history_default_title">%1$d월 %2$d일 장보기</string>
+    <string name="shopping_history_preview">%1$s%2$s</string>
+    <string name="shopping_history_more_items"> 외 %1$d개</string>
+    <string name="shopping_history_rename">제목 수정</string>
+    <string name="shopping_history_title_hint">제목</string>
+    <string name="shopping_history_title_long">100자 이내로 입력해 주세요</string>
+    <string name="shopping_history_reload">최신 제목 불러오기</string>
+    <string name="shopping_history_save">저장</string>
+    <string name="shopping_history_cancel">취소</string>
 </resources>

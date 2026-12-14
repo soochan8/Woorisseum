@@ -14,3 +14,8 @@ internal data class ShoppingTripEntity(@PrimaryKey val id: String, val completed
     foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class, parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
 internal data class ShoppingTripItemEntity(val tripId: String, val itemId: String, val position: Long,
     val name: String, val quantity: String?, val memo: String?, val categoryId: String?, val categoryName: String?)
+
+/** 구매 당시 내역과 분리한 편집 정보. 제목은 OS 키로 암호화한다. */
+@Entity(tableName = "shopping_trip_titles", foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class,
+    parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
+internal data class ShoppingTripTitleEntity(@PrimaryKey val tripId: String, val titleCipher: String?, val revision: Long)

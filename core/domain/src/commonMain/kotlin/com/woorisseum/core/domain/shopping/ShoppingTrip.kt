@@ -8,9 +8,13 @@ data class ShoppingTrip(
     val completedAt: Instant,
     val items: List<ShoppingItem>,
     val categoryNames: Map<ShoppingCategory, String> = emptyMap(),
+    val title: String? = null,
+    /** 구매 스냅샷과 독립적인 제목 버전이다. 미지정 기존 기록은 0이다. */
+    val revision: Long = 0,
 ) {
     init {
         require(id.isNotBlank())
+        require(revision >= 0 && ShoppingText.valid(title) && ShoppingText.optional(title) == title)
         require(items.isNotEmpty() && items.all { it.purchased })
         require(items.map { it.id }.distinct().size == items.size)
     }

@@ -29,6 +29,7 @@ import androidx.navigation.toRoute
 import com.woorisseum.feature.budget.screen.MonthlyBudgetRoute
 import com.woorisseum.feature.shopping.screen.ShoppingCategoryRoute
 import com.woorisseum.feature.shopping.screen.ShoppingHistoryRoute
+import com.woorisseum.feature.shopping.screen.ShoppingTripDetailRoute
 import com.woorisseum.feature.shopping.screen.ShoppingListRoute
 import com.woorisseum.feature.transaction.card.CardEditorRoute
 import com.woorisseum.feature.transaction.card.CardListRoute
@@ -58,6 +59,7 @@ import kotlin.time.Clock
 @Serializable private data object TogetherDestination
 @Serializable private data object ManagementDestination
 @Serializable private data object ShoppingCategoryDestination
+@Serializable private data class ShoppingTripDetailDestination(val tripId: String)
 @Serializable private data object ShoppingHistoryDestination
 @Serializable private data object ExpenseCaptureDestination
 @Serializable private data object ExpenseEntryDestination
@@ -240,9 +242,14 @@ internal fun AppNavigation() {
             val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
             ShoppingCategoryRoute(onBack = navigateBack, viewModelStoreOwner = sessionEntry)
         }
+        composable<ShoppingTripDetailDestination> { entry ->
+            val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
+            ShoppingTripDetailRoute(entry.toRoute<ShoppingTripDetailDestination>().tripId, navigateBack, sessionEntry)
+        }
         composable<ShoppingHistoryDestination> { entry ->
             val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
-            ShoppingHistoryRoute(onBack = navigateBack, viewModelStoreOwner = sessionEntry)
+            ShoppingHistoryRoute(onBack = navigateBack, viewModelStoreOwner = sessionEntry,
+                onOpenTrip = { navController.navigate(ShoppingTripDetailDestination(it)) { launchSingleTop = true } })
         }
         composable<ExpenseDetailDestination> { entry ->
             ExpenseDetailRoute(expenseId = entry.toRoute<ExpenseDetailDestination>().expenseId,

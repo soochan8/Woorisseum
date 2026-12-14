@@ -11,7 +11,7 @@ internal data class RemoteShoppingList(val list: ShoppingList, val initialized: 
 /** 값 변환과 응답 무결성만 담당한다. 조회·상태 변경은 수행하지 않는다. */
 internal fun ShoppingSnapshotDto.toDomain(scope: ShoppingScope.Shared): RemoteShoppingList {
     checkShoppingResponse(householdId == scope.householdId && householdId.isShoppingUuid() && revision >= 0)
-    checkShoppingResponse((!initialized || revision > 0) && tripCount >= 0)
+    checkShoppingResponse((!initialized || revision > 0) && tripCount >= 0 && historyRevision >= 0)
     val categories = categories.map {
         checkShoppingResponse(it.householdId == householdId && it.id.isShoppingUuid() && it.deletedAt == null &&
             it.position >= 0 && it.contentRevision > 0 && it.revision >= it.contentRevision &&
@@ -32,7 +32,7 @@ internal fun ShoppingSnapshotDto.toDomain(scope: ShoppingScope.Shared): RemoteSh
     checkShoppingResponse(categoryIds.size == categories.size && items.map { it.id }.toSet().size == items.size &&
         items.map { it.name }.toSet().size == items.size)
     checkShoppingResponse(revision != 0L || (!initialized && categories.isEmpty() && items.isEmpty()))
-    return RemoteShoppingList(ShoppingList(categories, items, scope, canFinish = completionAvailable, tripCount = tripCount), initialized, revision)
+    return RemoteShoppingList(ShoppingList(categories, items, scope, canFinish = completionAvailable, tripCount = tripCount, historyRevision = historyRevision), initialized, revision)
 }
 
 
@@ -57,7 +57,8 @@ internal fun ShoppingHistoryDto.toDomain(scope: ShoppingScope.Shared, before: Sh
             }
             ShoppingItem(item.id, item.name, item.quantity, item.memo, true, item.categoryId?.let(::ShoppingCategory))
         }
-        ShoppingTrip(trip.id, time, items, categories)
+        checkShoppingResponse(ShoppingText.valid(trip.title) && ShoppingText.optional(trip.title)==trip.title && trip.revision>=0)
+        ShoppingTrip(trip.id, time, items, categories,trip.title,trip.revision)
     }
     fun earlier(a: ShoppingHistoryCursor, b: ShoppingHistoryCursor) = a.completedAt < b.completedAt || (a.completedAt == b.completedAt && a.id < b.id)
     val cursors = trips.map { ShoppingHistoryCursor(it.completedAt, it.id) }

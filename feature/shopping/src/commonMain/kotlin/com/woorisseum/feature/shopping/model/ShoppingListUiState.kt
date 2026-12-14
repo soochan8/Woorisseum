@@ -27,6 +27,7 @@ data class ShoppingListUiState(
     val deleteCategoryUsage: Int? = null,
     val trips: List<ShoppingTrip> = emptyList(),
     val tripCount: Long = 0,
+    val historyRevision: Long = 0,
     val historyNext: com.woorisseum.core.domain.shopping.ShoppingHistoryCursor? = null,
     val historyLoading: Boolean = false,
     val historyError: ShoppingStorageError? = null,

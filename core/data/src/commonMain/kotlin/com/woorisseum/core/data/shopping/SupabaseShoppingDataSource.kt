@@ -15,7 +15,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 
 internal enum class ShoppingOperation(val rpc: String) {
-    FINISH("finish_shared_shopping_v1"), INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
+    RENAME_TRIP("rename_shared_shopping_trip_v1"), FINISH("finish_shared_shopping_v1"), INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
     UPDATE_ITEM("update_shared_shopping_item_v1"), SET_PURCHASED("set_shared_shopping_purchased_v1"),
     DELETE_ITEM("delete_shared_shopping_item_v1"), ADD_CATEGORY("add_shared_shopping_category_v1"),
     RENAME_CATEGORY("rename_shared_shopping_category_v1"), DELETE_CATEGORY("delete_shared_shopping_category_v1"),
@@ -42,6 +42,14 @@ internal class SupabaseShoppingDataSource(private val client: SupabaseClient, pr
             put("p_limit", limit)
         }).decodeAs<ShoppingEnvelope<ShoppingHistoryDto>>().result { it.toDomain(scope, before, limit) }
     }
+    suspend fun trip(scope: ShoppingScope.Shared, tripId: String): AppResult<ShoppingTrip> = request {
+        client.postgrest.rpc("get_shared_shopping_trip_v1",buildJsonObject {
+            put("p_household_id",scope.householdId);put("p_trip_id",tripId)
+        }).decodeAs<ShoppingEnvelope<ShoppingTripDto>>().result { row ->
+            checkShoppingResponse(row.id==tripId)
+            ShoppingHistoryDto(scope.householdId,false,listOf(row)).toDomain(scope,null,1).trips.single()
+        }
+    }
     suspend fun execute(command: ShoppingCommand): AppResult<Unit> = request {
         val input = JsonObject(command.arguments + mapOf("p_household_id" to JsonPrimitive(command.scope.householdId),
             "p_request_id" to JsonPrimitive(command.requestId)))
@@ -57,7 +65,7 @@ internal class SupabaseShoppingDataSource(private val client: SupabaseClient, pr
             is AppResult.Success -> block()
         }
     } catch (cancelled: CancellationException) { throw cancelled
-    } catch (error: RestException) { AppResult.Failure(error.toRemoteError())
+    } catch (error: RestException) { AppResult.Failure(if(error.statusCode==404) AppError.Remote(RemoteFailure.Configuration) else error.toRemoteError())
     } catch (_: HttpRequestException) { AppResult.Failure(AppError.Remote(RemoteFailure.Network))
     } catch (_: HttpRequestTimeoutException) { AppResult.Failure(AppError.Remote(RemoteFailure.Network))
     } catch (_: IOException) { AppResult.Failure(AppError.Remote(RemoteFailure.Network))
@@ -77,7 +85,7 @@ private fun <T,R> ShoppingEnvelope<T>.result(mapper: (T) -> R): AppResult<R> {
         "CATEGORY_USAGE_CHANGED" -> AppError.Shopping(ShoppingFailure.CategoryUsageChanged)
         "DUPLICATE_NAME" -> AppError.Shopping(ShoppingFailure.DuplicateName)
         "INVALID_ARGUMENT", "RESERVED_NAME" -> AppError.InvalidInput
-        "ITEM_NOT_FOUND", "CATEGORY_NOT_FOUND" -> AppError.NotFound
+        "ITEM_NOT_FOUND", "CATEGORY_NOT_FOUND", "TRIP_NOT_FOUND" -> AppError.NotFound
         "VERSION_CONFLICT", "ID_ALREADY_EXISTS" -> AppError.Conflict
         else -> AppError.Remote(RemoteFailure.InvalidResponse)
     }

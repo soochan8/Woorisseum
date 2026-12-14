@@ -6,6 +6,13 @@ import androidx.room3.Query
 
 @Dao
 internal interface ShoppingTripDao {
+    @Query("SELECT * FROM shopping_trips WHERE id=:id") suspend fun trip(id: String): ShoppingTripEntity?
+    @Query("SELECT * FROM shopping_trip_titles WHERE tripId=:id") suspend fun title(id: String): ShoppingTripTitleEntity?
+    @Query("SELECT COALESCE(SUM(revision),0) FROM shopping_trip_titles") suspend fun titleChanges(): Long
+    @Insert suspend fun insertTitle(value: ShoppingTripTitleEntity)
+    @Query("UPDATE shopping_trip_titles SET titleCipher=:title,revision=revision+1 WHERE tripId=:id AND revision=:expectedRevision")
+    suspend fun rename(id: String, title: String?, expectedRevision: Long): Int
+
     @Insert suspend fun insertTrip(value: ShoppingTripEntity)
     @Insert suspend fun insertItems(values: List<ShoppingTripItemEntity>)
     @Query("SELECT COUNT(*) FROM shopping_trips") suspend fun count(): Long

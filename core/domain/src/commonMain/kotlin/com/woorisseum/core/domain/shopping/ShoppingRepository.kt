@@ -15,7 +15,7 @@ enum class ShoppingConnection { NotShared, Connecting, Live, Reconnecting }
 data class ShoppingList(val categories: List<ShoppingCategoryDefinition>, val items: List<ShoppingItem>,
     val scope: ShoppingScope = ShoppingScope.Personal,
     val connection: ShoppingConnection = if (scope == ShoppingScope.Personal) ShoppingConnection.NotShared else ShoppingConnection.Connecting,
-    val canFinish: Boolean = false, val tripCount: Long = 0)
+    val canFinish: Boolean = false, val tripCount: Long = 0, val historyRevision: Long = 0)
 data class ShoppingItemInput(val name: String, val quantity: String? = null, val memo: String? = null,
     val category: ShoppingCategory? = null)
 
@@ -27,6 +27,10 @@ interface ShoppingRepository {
     /** 확인했던 ID 중 아직 구매 완료인 항목만 기록 저장·목록 정리를 하나로 확정한다. */
     suspend fun finishShopping(confirmedIds: Set<String>, scope: ShoppingScope = ShoppingScope.Personal): AppResult<Unit>
     suspend fun loadHistory(scope: ShoppingScope, before: ShoppingHistoryCursor? = null, limit: Int = 20): AppResult<ShoppingHistoryPage>
+    /** 목록 페이지와 독립적으로 ID로 조회한다. 없는 기록은 NotFound다. */
+    suspend fun loadTrip(scope: ShoppingScope, tripId: String): AppResult<ShoppingTrip>
+    /** 제목만 조건부 수정한다. 비우면 날짜 제목으로 복원하며 같은 미확정 요청은 그대로 재시도한다. */
+    suspend fun renameTrip(scope: ShoppingScope, tripId: String, title: String?, expectedRevision: Long): AppResult<Unit>
     suspend fun addItem(input: ShoppingItemInput, scope: ShoppingScope = ShoppingScope.Personal): AppResult<Unit>
     /** 내용 revision만 비교하고 구매 상태는 유지한다. 중복 이름·동시 수정은 Conflict다. */
     suspend fun updateItem(id: String, input: ShoppingItemInput, expectedRevision: Long, scope: ShoppingScope = ShoppingScope.Personal): AppResult<Unit>

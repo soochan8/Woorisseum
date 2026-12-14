@@ -1,5 +1,6 @@
 package com.woorisseum.core.data.shopping
 
+import com.woorisseum.core.data.security.*
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
@@ -16,7 +17,7 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 
 /** DB가 원본이다. 이름 중복 검사·참조 확인·쓰기를 같은 쓰기 트랜잭션에서 처리한다. */
-internal class LocalShoppingRepository(private val database: WoorisseumDatabase) : ShoppingRepository {
+internal class LocalShoppingRepository(private val database: WoorisseumDatabase, private val cipher: LocalFieldCipher) : ShoppingRepository {
     private val dao = database.shoppingDao()
     private val history = database.shoppingTripDao()
 
@@ -38,7 +39,7 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
     override fun observeList(): Flow<AppResult<ShoppingList>> = dao.observeChanges()
         .map<List<String>, AppResult<ShoppingList>> {
             database.withReadTransaction {
-                AppResult.Success(ShoppingList(dao.categories().map { it.toDomain() }, dao.items().map { it.toDomain() }, canFinish = true, tripCount = history.count()))
+                AppResult.Success(ShoppingList(dao.categories().map { it.toDomain() }, dao.items().map { it.toDomain() }, canFinish = true, tripCount = history.count(), historyRevision = history.titleChanges()))
             }
         }.distinctUntilChanged().catch { error ->
             if (error is SQLiteException) emit(AppResult.Failure(AppError.Storage)) else throw error
@@ -63,13 +64,41 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase)
         if (scope != ShoppingScope.Personal || limit !in 1..50) return@storage invalid()
         database.withReadTransaction {
             val rows = history.page(before?.completedAt?.toEpochMilliseconds(), before?.id, limit + 1)
-            val trips = rows.take(limit).map { row ->
-                val entries = history.items(row.id)
-                ShoppingTrip(row.id, Instant.fromEpochMilliseconds(row.completedAt), entries.map { item ->
-                    ShoppingItem(item.itemId, item.name, item.quantity, item.memo, true, item.categoryId?.let(::ShoppingCategory))
-                }, entries.mapNotNull { item -> item.categoryId?.let { ShoppingCategory(it) to requireNotNull(item.categoryName) } }.toMap())
-            }
+            val trips = rows.take(limit).map { readTrip(it) }
             AppResult.Success(ShoppingHistoryPage(trips, trips.lastOrNull()?.takeIf { rows.size > limit }?.let { ShoppingHistoryCursor(it.completedAt, it.id) }))
+        }
+    }
+
+    private suspend fun readTrip(row: ShoppingTripEntity): ShoppingTrip {
+        val entries = history.items(row.id)
+        val metadata = history.title(row.id)
+        return ShoppingTrip(
+            row.id, Instant.fromEpochMilliseconds(row.completedAt),
+            entries.map { item -> ShoppingItem(item.itemId, item.name, item.quantity, item.memo, true,
+                item.categoryId?.let(::ShoppingCategory)) },
+            entries.mapNotNull { item -> item.categoryId?.let { ShoppingCategory(it) to requireNotNull(item.categoryName) } }.toMap(),
+            cipher.open(metadata?.titleCipher, "shopping-trip:${row.id}:title"), metadata?.revision ?: 0,
+        )
+    }
+
+    override suspend fun loadTrip(scope: ShoppingScope, tripId: String): AppResult<ShoppingTrip> = storage<ShoppingTrip> {
+        if (scope != ShoppingScope.Personal) return@storage invalid()
+        database.withReadTransaction { history.trip(tripId)?.let { AppResult.Success(readTrip(it)) } ?: missing() }
+    }
+
+    override suspend fun renameTrip(scope: ShoppingScope, tripId: String, title: String?, expectedRevision: Long): AppResult<Unit> = storage<Unit> {
+        if (scope != ShoppingScope.Personal || !ShoppingText.valid(title) || !validRevision(expectedRevision)) return@storage invalid()
+        database.withWriteTransaction {
+            if (history.trip(tripId) == null) return@withWriteTransaction missing()
+            val old = history.title(tripId)
+            if ((old?.revision ?: 0) != expectedRevision) return@withWriteTransaction conflict()
+            val value = ShoppingText.optional(title)
+            if (cipher.open(old?.titleCipher, "shopping-trip:$tripId:title") == value) return@withWriteTransaction success()
+            if (history.titleChanges() == Long.MAX_VALUE) return@withWriteTransaction invalid()
+            val encoded = cipher.seal(value, "shopping-trip:$tripId:title")
+            if (old == null) history.insertTitle(ShoppingTripTitleEntity(tripId, encoded, 1))
+            else if (history.rename(tripId, encoded, expectedRevision) != 1) return@withWriteTransaction conflict()
+            success()
         }
     }
 
@@ -171,4 +200,5 @@ private fun invalid() = AppResult.Failure(AppError.InvalidInput)
 private fun conflict() = AppResult.Failure(AppError.Conflict)
 private fun missing() = AppResult.Failure(AppError.NotFound)
 private suspend fun <T> storage(block: suspend () -> AppResult<T>): AppResult<T> = try { block() }
+catch (_: LocalCryptoException) { AppResult.Failure(AppError.Storage) }
 catch (_: SQLiteException) { AppResult.Failure(AppError.Storage) }

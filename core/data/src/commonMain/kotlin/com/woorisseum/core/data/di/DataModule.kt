@@ -36,7 +36,7 @@ val dataModule = module {
             if (get<SupabaseConfig>().isConfigured) get<io.github.jan.supabase.SupabaseClient>() else null, get(), get())
     }
     single { SupabaseShoppingDataSource(get(), get()) }
-    single<ShoppingRepository> { DefaultShoppingRepository(LocalShoppingRepository(get()), get(),
+    single<ShoppingRepository> { DefaultShoppingRepository(LocalShoppingRepository(get(), get()), get(),
         if (get<SupabaseConfig>().isConfigured) get<SupabaseShoppingDataSource>() else null) }
     single<FixedExpenseRepository> { LocalFixedExpenseRepository(get()) }
     single<BudgetRepository> { LocalBudgetRepository(get<WoorisseumDatabase>().budgetDao()) }

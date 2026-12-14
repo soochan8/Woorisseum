@@ -9,11 +9,11 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
-/** 카드 자료에 검토한 조건을 선택 정보로 추가하며 기존 카드·사진·지출은 보존한다. */
+/** 기존 구매 기록을 보존하고 수정 가능한 장보기 제목을 별도 암호화 테이블에 저장한다. */
 @Database(
-    entities = [CardSharingEntity::class, FinanceWorkspaceEntity::class, FinancePendingEntity::class, CardMaterialEntity::class, CardMaterialPhotoEntity::class, CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripItemEntity::class],
-    version = 14, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14)],
+    entities = [CardSharingEntity::class, FinanceWorkspaceEntity::class, FinancePendingEntity::class, CardMaterialEntity::class, CardMaterialPhotoEntity::class, CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripTitleEntity::class, ShoppingTripItemEntity::class],
+    version = 15, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15)],
 )
 @ConstructedBy(WoorisseumDatabaseConstructor::class)
 internal abstract class WoorisseumDatabase : RoomDatabase() {

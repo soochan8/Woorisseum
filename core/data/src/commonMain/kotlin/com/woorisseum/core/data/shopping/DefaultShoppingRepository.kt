@@ -156,6 +156,21 @@ internal class DefaultShoppingRepository(
         remote?.history(scope as ShoppingScope.Shared, before, limit) ?: scopeChanged()
     }
 
+    override suspend fun loadTrip(scope: ShoppingScope, tripId: String): AppResult<ShoppingTrip> = mutex.withLock {
+        if(scope!=selected.value) return@withLock scopeChanged()
+        if(scope==ShoppingScope.Personal) return@withLock local.loadTrip(scope,tripId)
+        when(val current=resolveScope()) {
+            is AppResult.Failure -> return@withLock current
+            is AppResult.Success -> if(current.data!=scope) return@withLock scopeChanged()
+        }
+        remote?.trip(scope as ShoppingScope.Shared,tripId) ?: scopeChanged()
+    }
+    override suspend fun renameTrip(scope: ShoppingScope, tripId: String, title: String?, expectedRevision: Long) = operate(scope,
+        {local.renameTrip(scope,tripId,title,expectedRevision)},ShoppingOperation.RENAME_TRIP) {
+        put("p_trip_id",tripId);put("p_title",ShoppingText.optional(title)?.let(::JsonPrimitive) ?: JsonNull)
+        put("p_expected_revision",expectedRevision)
+    }
+
     override suspend fun addItem(input: ShoppingItemInput, scope: ShoppingScope) = operate(scope,
         { local.addItem(input, scope) }, ShoppingOperation.ADD_ITEM) {
         itemInput(input); put("p_item_id", Uuid.random().toString())
@@ -192,7 +207,10 @@ internal class DefaultShoppingRepository(
 
     private suspend fun operate(scope: ShoppingScope, localWrite: suspend () -> AppResult<Unit>, operation: ShoppingOperation,
         input: JsonObjectBuilder.() -> Unit): AppResult<Unit> = mutex.withLock {
-        if (pending != null) return@withLock pendingWrite()
+        val args=if(operation==ShoppingOperation.RENAME_TRIP) buildJsonObject(input) else null
+        val retry=pending
+        if(retry!=null && (operation!=ShoppingOperation.RENAME_TRIP || retry.operation!=operation || retry.scope!=scope || retry.arguments!=args))
+            return@withLock pendingWrite()
         if (scope != selected.value) return@withLock scopeChanged()
         if (scope == ShoppingScope.Personal) return@withLock localWrite()
         scope as ShoppingScope.Shared
@@ -200,7 +218,7 @@ internal class DefaultShoppingRepository(
             is AppResult.Failure -> return@withLock current
             is AppResult.Success -> if (current.data != scope) return@withLock scopeChanged()
         }
-        val result = send(command(scope, operation, buildJsonObject(input)))
+        val result = send(retry ?: command(scope, operation, args ?: buildJsonObject(input)))
         if (result is AppResult.Failure && result.error == AppError.Shopping(ShoppingFailure.PendingWrite)) return@withLock result
         // 성공 영수증이 과거 행을 담더라도 항상 현재 스냅샷을 다시 조회한다.
         when (val refreshed = remote!!.load(scope)) {
