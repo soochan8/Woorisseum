@@ -22,6 +22,10 @@ data class ExpenseListUiState(
     val totalAmountText: String = "0",
     val totalAmountOverflow: Boolean = false,
     val expenseCount: Int = 0,
+    // 현재 검색·태그·기간·결제수단을 적용한 목록의 합계다. 월 전체 합계와 구분한다.
+    val resultAmountText: String = "0",
+    val resultAmountOverflow: Boolean = false,
+    val resultCount: Int = 0,
     val periodText: String = "",
     val filters: ExpenseListFilters = ExpenseListFilters(),
     // 조회 연결 시 필터 적용 전 월별 원본 목록으로 결정한다.

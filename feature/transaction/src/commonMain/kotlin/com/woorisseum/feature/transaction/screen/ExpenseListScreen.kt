@@ -7,6 +7,8 @@ import com.woorisseum.core.designsystem.component.WoorisseumBottomActionBar
 import com.woorisseum.core.designsystem.component.WoorisseumPrimaryButton
 import com.woorisseum.core.designsystem.component.WoorisseumTextButton
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -106,6 +108,12 @@ fun ExpenseListScreen(
                     onClear = { onIntent(ExpenseListUiIntent.ClearSearch) },
                     requestFocus = requestSearchFocus, onFocusRequested = { requestSearchFocus = false })
             }
+            if (!state.isSearchOpen) item(key = "capture") {
+                WoorisseumTextButton(onClick = { onIntent(ExpenseListUiIntent.ImportCapture) },
+                    modifier = Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal)) {
+                    Text(stringResource(Res.string.capture_entry))
+                }
+            }
             if (!state.isSearchOpen) item(key = "comparison", contentType = "comparison") {
                 ExpenseComparisonSection(state.comparison, overflow = state.comparisonOverflow)
             }
@@ -114,12 +122,13 @@ fun ExpenseListScreen(
             }
             item(key = "filters", contentType = "filters") { ExpenseListFilterBar(state, onIntent) }
             item(key = "tag-filters") {
-                androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal=24.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=24.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     com.woorisseum.core.designsystem.component.WoorisseumFilterChip(selected=state.filters.tag==null,
-                        onClick={onIntent(ExpenseListUiIntent.SelectTag(null))},label={Text(stringResource(Res.string.expense_tag_all))})
+                        onClick={onIntent(ExpenseListUiIntent.SelectTag(null))},label={Text(stringResource(Res.string.expense_tag_all), maxLines = 1)})
                     com.woorisseum.core.domain.transaction.model.ExpenseTag.entries.forEach { tag ->
                         com.woorisseum.core.designsystem.component.WoorisseumFilterChip(selected=state.filters.tag==tag,
-                            onClick={onIntent(ExpenseListUiIntent.SelectTag(tag))},label={Text(expenseTagLabel(tag))})
+                            onClick={onIntent(ExpenseListUiIntent.SelectTag(tag))},label={Text(expenseTagLabel(tag), maxLines = 1)})
                     }
                     WoorisseumTextButton(enabled=state.isExpenseSourceReady,onClick={showIssuerSpending=true}) { Text(stringResource(Res.string.expense_issuer_spending)) }
                 }
@@ -149,10 +158,22 @@ fun ExpenseListScreen(
                     }
                 }
             }
-            if (state.isSearchOpen && state.isExpenseSourceReady) item(key = "search-count") {
-                Text(stringResource(Res.string.expense_search_result_count, state.dayGroups.sumOf { it.expenses.size }),
-                    Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 12.dp), style = MaterialTheme.typography.labelLarge)
-            }
+            if ((state.isSearchOpen || state.filters.isActive) && state.isExpenseSourceReady && !state.isLoading && state.loadError == null)
+                item(key = "result-summary", contentType = "summary") {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = WoorisseumSpacing.screenHorizontal, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(state.filters.tag?.let { expenseTagLabel(it) } ?: stringResource(Res.string.expense_result_total),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(if (state.resultAmountOverflow) stringResource(Res.string.expense_total_overflow)
+                                else stringResource(Res.string.expense_amount_won, state.resultAmountText),
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                            Text(stringResource(Res.string.expense_count, state.resultCount),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             if (state.isLoading || state.loadError != null) {
                 item(key = "query-status") {
                     ExpenseOperationStatus(state.isLoading, state.loadError,
@@ -390,11 +411,8 @@ private fun ExpenseEmptyContent(isFiltered: Boolean, modifier: Modifier = Modifi
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Text(
-            text = stringResource(
-                if (isFiltered) Res.string.expense_filter_empty_description
-                else Res.string.expense_empty_description,
-            ),
+        if (isFiltered) Text(
+            text = stringResource(Res.string.expense_filter_empty_description),
             modifier = Modifier.padding(top = 6.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

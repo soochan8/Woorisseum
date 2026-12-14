@@ -38,6 +38,7 @@ sealed interface ExpenseListUiIntent {
 
     data class OpenExpense(val expenseId: String) : ExpenseListUiIntent
 
+    data object ImportCapture : ExpenseListUiIntent
     data object AddExpense : ExpenseListUiIntent
     /** 예산에서 요청한 월과 선택 분류의 내역을 연다. 분류가 없으면 전체 내역을 연다. 일반 탭 전환은 이 Intent를 보내지 않는다. */
     data class ShowMonth(val month: YearMonth, val category: ExpenseCategory? = null) : ExpenseListUiIntent

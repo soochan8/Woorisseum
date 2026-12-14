@@ -17,6 +17,7 @@ import org.koin.dsl.module
 
 /** 기능의 객체 생성 방법을 정의하고, 앱 전체 조립은 shared에 맡긴다. */
 val transactionModule = module {
+    viewModel { com.woorisseum.feature.transaction.capture.ExpenseCaptureViewModel(get(), get(), get(), get()) }
     viewModel { parameters -> com.woorisseum.feature.transaction.card.material.CardMaterialViewModel(
         cardId = parameters.get<String>(), cards = get(), repository = get()) }
     viewModel { CardListViewModel(repository = get(), workspaceRepository = get()) }

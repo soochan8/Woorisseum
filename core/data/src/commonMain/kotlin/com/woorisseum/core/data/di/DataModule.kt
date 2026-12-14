@@ -18,6 +18,9 @@ import com.woorisseum.core.data.transaction.fixed.LocalFixedExpenseRepository
 import com.woorisseum.core.domain.transaction.fixed.FixedExpenseRepository
 
 val dataModule = module {
+    single<com.woorisseum.core.domain.transaction.capture.ExpenseCaptureRepository> {
+        com.woorisseum.core.data.transaction.capture.LocalExpenseCaptureRepository()
+    }
     single { com.woorisseum.core.data.transaction.finance.SupabaseFinanceDataSource(get(), get()) }
     single { com.woorisseum.core.data.transaction.finance.FinanceStore(get(), get(), get(),
         if (get<SupabaseConfig>().isConfigured) get<com.woorisseum.core.data.transaction.finance.SupabaseFinanceDataSource>() else null) }

@@ -59,6 +59,7 @@ import kotlin.time.Clock
 @Serializable private data object ManagementDestination
 @Serializable private data object ShoppingCategoryDestination
 @Serializable private data object ShoppingHistoryDestination
+@Serializable private data object ExpenseCaptureDestination
 @Serializable private data object ExpenseEntryDestination
 @Serializable private data class ExpenseDetailDestination(val expenseId: String)
 @Serializable private data class ExpenseEditDestination(val expenseId: String)
@@ -175,6 +176,7 @@ internal fun AppNavigation() {
                     ExpenseListRoute(
                         modifier = screenModifier,
                         onOpenExpense = { navController.navigate(ExpenseDetailDestination(it)) { launchSingleTop = true } },
+                        onImportCapture = { navController.navigate(ExpenseCaptureDestination) { launchSingleTop = true } },
                         onAddExpense = { navController.navigate(ExpenseEntryDestination) { launchSingleTop = true } },
                         requestedMonth = requestedMonth?.substringBefore('|')?.let(YearMonth::parse),
                         requestedCategory = requestedMonth?.substringAfter('|', "")?.let { code -> ExpenseCategory.entries.firstOrNull { it.name == code } },
@@ -250,6 +252,10 @@ internal fun AppNavigation() {
         composable<ExpenseEditDestination> { entry ->
             ExpenseEditRoute(expenseId = entry.toRoute<ExpenseEditDestination>().expenseId,
                 onBack = navigateBack, onSaved = onExpenseSaved,
+                onOpenCards = { navController.navigate(CardListDestination) { launchSingleTop = true } })
+        }
+        composable<ExpenseCaptureDestination> {
+            com.woorisseum.feature.transaction.capture.ExpenseCaptureRoute(onBack = navigateBack, onSaved = onExpenseSaved,
                 onOpenCards = { navController.navigate(CardListDestination) { launchSingleTop = true } })
         }
         composable<ExpenseEntryDestination> {

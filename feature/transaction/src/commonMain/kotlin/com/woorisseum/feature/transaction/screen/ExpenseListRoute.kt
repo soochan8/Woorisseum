@@ -23,6 +23,7 @@ import kotlinx.datetime.YearMonth
 fun ExpenseListRoute(
     onAddExpense: () -> Unit,
     onOpenExpense: (String) -> Unit,
+    onImportCapture: () -> Unit = {},
     initialMonth: YearMonth? = null,
     requestedMonth: YearMonth? = null,
     requestedCategory: ExpenseCategory? = null,
@@ -33,6 +34,7 @@ fun ExpenseListRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnOpenExpense by rememberUpdatedState(onOpenExpense)
+    val currentOnImportCapture by rememberUpdatedState(onImportCapture)
     val currentOnAddExpense by rememberUpdatedState(onAddExpense)
 
     LaunchedEffect(viewModel, requestedMonth, requestedCategory) {
@@ -47,6 +49,7 @@ fun ExpenseListRoute(
             viewModel.effects.collect { effect ->
                 when (effect) {
                     is ExpenseListUiEffect.NavigateToDetail -> currentOnOpenExpense(effect.expenseId)
+                    ExpenseListUiEffect.NavigateToCapture -> currentOnImportCapture()
                     ExpenseListUiEffect.NavigateToAddExpense -> currentOnAddExpense()
                 }
             }

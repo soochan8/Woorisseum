@@ -5,6 +5,7 @@ import com.woorisseum.core.domain.household.HouseholdRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.transaction.card.CardRepository
+import com.woorisseum.core.domain.transaction.model.*
 import com.woorisseum.core.domain.transaction.model.Expense
 import com.woorisseum.core.domain.transaction.repository.ExpenseRepository
 import com.woorisseum.core.domain.transaction.search.ExpenseSearch
@@ -61,10 +62,10 @@ class ExpenseListViewModel(
         val result = cached?.takeIf { it.first == query(state) }?.second
         return when (result) {
             null -> state.copy(comparison = null, comparisonOverflow = false, isLoading = true, loadError = null, isExpenseSourceReady = false,
-                dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, issuerSpending = emptyList())
+                dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, resultAmountText = "", resultAmountOverflow = false, resultCount = 0, issuerSpending = emptyList())
             is AppResult.Success -> state.withExpenseResults(result.data).withComparison(result.data, people?.members.orEmpty()).copy(isLoading = false, loadError = sourceError?.toExpenseOperationError())
             is AppResult.Failure -> state.copy(comparison = null, comparisonOverflow = false, isLoading = false, loadError = result.error.toExpenseOperationError(),
-                isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, issuerSpending = emptyList())
+                isExpenseSourceReady = false, dayGroups = emptyList(), totalAmountText = "", expenseCount = 0, totalAmountOverflow = false, resultAmountText = "", resultAmountOverflow = false, resultCount = 0, issuerSpending = emptyList())
         }
     }
     private val _uiState = MutableStateFlow(present(emptyMonthState(initialMonth)))
@@ -278,6 +279,7 @@ class ExpenseListViewModel(
             is ExpenseListUiIntent.OpenExpense -> viewModelScope.launch {
                 _effects.emit(ExpenseListUiEffect.NavigateToDetail(intent.expenseId))
             }
+            ExpenseListUiIntent.ImportCapture -> viewModelScope.launch { _effects.emit(ExpenseListUiEffect.NavigateToCapture) }
             ExpenseListUiIntent.AddExpense -> viewModelScope.launch {
                 _effects.emit(ExpenseListUiEffect.NavigateToAddExpense)
             }
