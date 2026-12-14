@@ -1,5 +1,4 @@
 package com.woorisseum.core.data.transaction.card.material
-
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
@@ -21,6 +20,10 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
     private val mutex = Mutex()
     private data class StagedPhoto(val sessionId: String, val cardId: String, val photo: CardMaterialPhoto)
     private val staged = mutableMapOf<String, StagedPhoto>()
+    private suspend fun materialId(cardId: String): String {
+        val origin = database.cardSharingDao().materialOrigin(cardId)
+        return if (origin != null && database.cardDao().findById(origin) != null) origin else cardId
+    }
     private var initialized = false
     private suspend fun initialize() {
         if (initialized) return
@@ -32,8 +35,9 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
         initialize()
         database.withReadTransaction {
             if (database.cardDao().findById(cardId) == null) return@withReadTransaction AppResult.Failure(AppError.NotFound)
-            val row = dao.find(cardId)
-            AppResult.Success(CardMaterialDraft(cardId, row?.link.orEmpty(), dao.photos(cardId).map { it.toDomain() }, row?.revision ?: 0))
+            val origin = materialId(cardId)
+            val row = dao.find(origin)
+            AppResult.Success(CardMaterialDraft(cardId, row?.link.orEmpty(), dao.photos(origin).map { it.toDomain() }, row?.revision ?: 0, row?.termsJson?.let(::decodeCardTerms)))
         }
     }
     override suspend fun stagePhoto(cardId: String, sessionId: String, input: CardPhotoInput): AppResult<CardMaterialPhoto> = access {
@@ -43,7 +47,7 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
         if (database.cardDao().findById(cardId) == null) return@access AppResult.Failure(AppError.NotFound)
         val photo = CardMaterialPhoto(Uuid.random().toString(), input.name, input.mimeType, input.bytes.size.toLong())
         files.write(photo.id, input.bytes)
-        staged[photo.id] = StagedPhoto(sessionId, cardId, photo)
+        staged[photo.id] = StagedPhoto(sessionId, materialId(cardId), photo)
         AppResult.Success(photo)
     }
     override suspend fun readPhoto(photoId: String): AppResult<ByteArray> = access {
@@ -53,26 +57,27 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
     }
     override suspend fun save(draft: CardMaterialDraft, sessionId: String): AppResult<CardMaterialDraft> = access {
         initialize()
+        val origin = materialId(draft.cardId)
         val link = draft.link.trim()
-        if (!isValidCardMaterialLink(link) || draft.revision < 0 || draft.revision == Long.MAX_VALUE ||
+        if (!isValidCardMaterialLink(link) || draft.terms?.isValidForSave() == false || draft.revision < 0 || draft.revision == Long.MAX_VALUE ||
             draft.photos.size > CardMaterialLimits.PHOTO_COUNT || draft.photos.distinctBy { it.id }.size != draft.photos.size ||
             draft.photos.any { it.byteCount <= 0 || it.byteCount > CardMaterialLimits.PHOTO_BYTES } ||
             draft.photos.sumOf { it.byteCount } > CardMaterialLimits.TOTAL_BYTES) return@access AppResult.Failure(AppError.InvalidInput)
-        val oldPhotos = dao.photos(draft.cardId)
+        val oldPhotos = dao.photos(origin)
         val allowed = oldPhotos.associate { it.id to it.toDomain() } + staged.values.filter {
-            it.sessionId == sessionId && it.cardId == draft.cardId
+            it.sessionId == sessionId && it.cardId == origin
         }.associate { it.photo.id to it.photo }
         if (draft.photos.any { allowed[it.id] != it || !files.exists(it.id) }) return@access AppResult.Failure(AppError.Storage)
         val result = database.withWriteTransaction {
             if (database.cardDao().findById(draft.cardId) == null) return@withWriteTransaction AppResult.Failure(AppError.NotFound)
-            val original = dao.find(draft.cardId)
-            if (original == null && link.isEmpty() && draft.photos.isEmpty()) return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+            val original = dao.find(origin)
+            if (original == null && link.isEmpty() && draft.photos.isEmpty() && draft.terms?.conditions.isNullOrEmpty()) return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
             if ((original?.revision ?: 0) != draft.revision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
-            if (original == null) dao.insert(CardMaterialEntity(draft.cardId, link, 1))
-            else if (dao.update(draft.cardId, link, draft.revision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
-            dao.deletePhotos(draft.cardId)
+            if (original == null) dao.insert(CardMaterialEntity(origin, link, 1, draft.terms?.let(::encodeCardTerms)))
+            else if (dao.update(origin, link, draft.terms?.let(::encodeCardTerms), draft.revision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+            dao.deletePhotos(origin)
             dao.insertPhotos(draft.photos.mapIndexed { index, photo ->
-                CardMaterialPhotoEntity(photo.id, draft.cardId, photo.name, photo.mimeType, photo.byteCount, index)
+                CardMaterialPhotoEntity(photo.id, origin, photo.name, photo.mimeType, photo.byteCount, index)
             })
             AppResult.Success(draft.copy(link = link, revision = draft.revision + 1))
         }
@@ -100,8 +105,10 @@ internal class LocalCardMaterialRepository(private val database: WoorisseumDatab
     private suspend fun <T> access(block: suspend () -> AppResult<T>): AppResult<T> = withContext(Dispatchers.IO) {
         mutex.withLock {
             try { block() }
+
             catch (_: SQLiteException) { AppResult.Failure(AppError.Storage) }
             catch (_: MaterialFileException) { AppResult.Failure(AppError.Storage) }
+            catch (_: kotlinx.serialization.SerializationException) { AppResult.Failure(AppError.Storage) }
         }
     }
 }

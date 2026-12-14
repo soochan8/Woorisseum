@@ -24,5 +24,7 @@ internal data class ExpenseEntity(
     val spenderEmoji: String? = null,
     val householdId: String? = null,
     val cacheUserId: String? = null,
+    /** null은 이전 스키마, JSON null은 소유자 미상이다. 지출자와 별도로 보존한다. */
+    val cardOwnerSnapshot: String? = null,
     @androidx.room3.ColumnInfo(defaultValue = "''") val tags: String = "",
 )

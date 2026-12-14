@@ -25,6 +25,7 @@ data class ExpenseFormUiState(
     /** 현금·이체 선택으로 돌아갈 때 사용자의 수동 선택을 복원한다. */
     val manualSpender: ExpenseSpender? = null,
     val historicalCardId: String? = null,
+    val canEditCardSpender: Boolean = false,
     val availableSpenders: List<ExpenseSpender> = emptyList(),
     val spenderLoading: Boolean = false,
     val spenderLoadFailed: Boolean = false,
@@ -53,7 +54,7 @@ internal fun ExpenseFormUiState.changed(intent: ExpenseFormUiIntent): ExpenseFor
     is ExpenseFormUiIntent.TagToggled -> copy(tags = if (intent.tag in tags) tags - intent.tag else tags + intent.tag)
     ExpenseFormUiIntent.RetrySpenders -> this
     is ExpenseFormUiIntent.SpenderSelected -> availableSpenders.firstOrNull { it.userId == intent.userId }
-        ?.let { if (paymentMethod is PaymentMethod.Card) this else copy(spender = it, manualSpender = it) } ?: this
+        ?.let { if (paymentMethod is PaymentMethod.Card && !canEditCardSpender) this else copy(spender = it, manualSpender = it) } ?: this
     ExpenseFormUiIntent.RetryCards -> this
     is ExpenseFormUiIntent.AmountChanged -> copy(
         amountInput = intent.value,
@@ -89,5 +90,6 @@ enum class ExpenseAmountInputError { REQUIRED, INVALID_INTEGER, OUT_OF_RANGE, NO
 internal fun ExpenseFormUiState.toNewExpense() = com.woorisseum.core.domain.transaction.model.NewExpense(
     tags = tags.toSet(), scope = requireNotNull(scope), amount = requireNotNull(amountInput.toLongOrNull()), date = date,
     merchant = merchantInput.trim().takeIf { it.isNotEmpty() }, category = category,
-    spender = paymentMethod?.spenderFor(spender), paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
+    allowCardSpenderOverride = canEditCardSpender && paymentMethod is PaymentMethod.Card,
+    spender = if (canEditCardSpender) spender else paymentMethod?.spenderFor(spender), paymentMethod = requireNotNull(paymentMethod), memo = memoInput.trim().takeIf { it.isNotEmpty() },
 )

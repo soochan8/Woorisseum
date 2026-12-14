@@ -4,7 +4,7 @@ import com.woorisseum.core.domain.common.AppResult
 
 /** 원본은 저장소가 관리한다. 화면·DB에 플랫폼 갤러리 URI를 노출하지 않는다. */
 data class CardMaterialPhoto(val id: String, val name: String, val mimeType: String, val byteCount: Long)
-data class CardMaterialDraft(val cardId: String, val link: String = "", val photos: List<CardMaterialPhoto> = emptyList(), val revision: Long = 0)
+data class CardMaterialDraft(val cardId: String, val link: String = "", val photos: List<CardMaterialPhoto> = emptyList(), val revision: Long = 0, val terms: CardTerms? = null)
 data class CardPhotoInput(val bytes: ByteArray, val name: String, val mimeType: String)
 
 object CardMaterialLimits {

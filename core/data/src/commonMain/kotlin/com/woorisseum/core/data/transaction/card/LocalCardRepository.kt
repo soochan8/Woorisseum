@@ -1,5 +1,4 @@
 package com.woorisseum.core.data.transaction.card
-
 import androidx.sqlite.SQLiteException
 import com.woorisseum.core.data.local.CardDao
 import com.woorisseum.core.data.local.CardEntity
@@ -28,10 +27,11 @@ internal class LocalCardRepository(private val dao: CardDao,
             if (error is SQLiteException || error is InvalidCardRecord) emit(AppResult.Failure(AppError.Storage)) else throw error
         }
 
-    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?): AppResult<RegisteredCard> {
+    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, lastFour: String?): AppResult<RegisteredCard> {
         validate(alias, issuer)
+        if (lastFour != null && !Regex("[0-9]{4}").matches(lastFour)) return AppResult.Failure(AppError.InvalidInput)
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
-        val card = RegisteredCard(Uuid.random().toString(), alias, issuer, owner, kind)
+        val card = RegisteredCard(Uuid.random().toString(), alias, issuer, owner, kind, lastFour = lastFour)
         return try {
             dao.insert(card.toEntity())
             AppResult.Success(card)
@@ -40,13 +40,14 @@ internal class LocalCardRepository(private val dao: CardDao,
         }
     }
 
-    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<RegisteredCard> {
+    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?, lastFour: String?): AppResult<RegisteredCard> {
         validate(alias, issuer)
+        if (lastFour != null && !Regex("[0-9]{4}").matches(lastFour)) return AppResult.Failure(AppError.InvalidInput)
         if (owner?.userId?.isBlank() == true) return AppResult.Failure(AppError.InvalidInput)
         return try {
-            val card = RegisteredCard(id, alias, issuer, owner, kind)
+            val card = RegisteredCard(id, alias, issuer, owner, kind, lastFour = lastFour)
             val row = card.toEntity()
-            if (dao.update(id, alias, issuer, row.ownerId, row.ownerName, row.ownerEmoji, row.kind) == 1) AppResult.Success(card)
+            if (dao.update(id, alias, issuer, row.ownerId, row.ownerName, row.ownerEmoji, row.kind, row.lastFour) == 1) AppResult.Success(card)
             else AppResult.Failure(AppError.Storage)
         } catch (_: SQLiteException) {
             AppResult.Failure(AppError.Storage)

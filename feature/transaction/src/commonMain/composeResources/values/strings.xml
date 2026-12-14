@@ -218,11 +218,7 @@ JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
     <string name="card_material_clear_title">저장한 자료를 모두 삭제할까요?</string>
     <string name="card_material_clear_description">이 카드에 저장한 링크와 첨부 사진을 삭제해요.</string>
     <string name="card_material_clear_action">삭제하기</string>
-    <string name="finance_scope_shared">함께 쓰는 기록</string>
-    <string name="finance_scope_personal">이 기기에만 저장된 기록</string>
-    <string name="finance_scope_loading">저장 위치를 확인하고 있어요</string>
     <string name="finance_pending">저장 결과를 확인하지 못했어요. 입력을 유지한 채 저장 버튼을 다시 눌러 결과를 확인해 주세요.</string>
-    <string name="finance_scope_changed">연결 상태가 바뀌었어요. 화면을 다시 열어 저장 위치를 확인해 주세요.</string>
     <string name="finance_network">서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</string>
     <string name="expense_delete">삭제</string>
     <string name="expense_delete_item">%1$s %2$s원 지출 삭제</string>
@@ -249,4 +245,11 @@ JPEG, PNG, HEIC 사진을 첨부할 수 있어요.</string>
     <string name="expense_tags_editor_title">지출 태그</string>
     <string name="expense_tags_reducible_hint">다음 소비에서 조절해 볼 지출</string>
     <string name="expense_tags_fixed_hint">주기적으로 나가는 지출</string>
+    <string name="card_last_four">카드번호 끝 4자리 (선택)</string>
+    <string name="card_last_four_hint">캡처에서 카드를 찾는 데 사용해요. 전체 번호는 입력하지 마세요.</string>
+    <string name="card_last_four_error">숫자 4자리를 입력해 주세요.</string>
+    <string name="expense_card_search">카드명·카드사·소유자 검색</string>
+    <string name="expense_card_search_empty">표시할 카드가 없어요.</string>
+    <string name="expense_card_scope_unavailable">카드 연결을 완료한 뒤 선택할 수 있어요. 카드 목록을 새로고침해 주세요.</string>
+    <string name="expense_card_setup_required">카드 관리에서 소유자·종류를 설정해 주세요.</string>
 </resources>

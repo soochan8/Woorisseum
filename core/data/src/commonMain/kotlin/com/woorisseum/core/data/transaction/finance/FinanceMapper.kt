@@ -24,7 +24,7 @@ internal fun JsonObject.toFinanceCard(userId: String, scope: FinanceScope.Shared
     val kind = when (optionalText("kind")) { "CREDIT" -> CardKind.CREDIT; "DEBIT" -> CardKind.DEBIT; null -> null; else -> throw InvalidFinanceResponse() }
     val alias = text("alias"); val issuer = text("issuer"); val version = number("revision")
     financeCheck(alias.isNotBlank() && issuer.isNotBlank() && version > 0)
-    return RegisteredCard(financeId(userId,scope.householdId,remoteId()),alias,issuer,person("owner"),kind,scope,version)
+    return RegisteredCard(financeId(userId,scope.householdId,remoteId()),alias,issuer,person("owner"),kind,scope,version, optionalText("last_four")?.also { financeCheck(Regex("[0-9]{4}").matches(it)) })
 }
 internal fun JsonObject.toFinanceExpense(userId: String, scope: FinanceScope.Shared): Expense {
     val amount = number("amount"); val version = number("revision"); financeCheck(amount > 0 && version > 0)
@@ -35,7 +35,7 @@ internal fun JsonObject.toFinanceExpense(userId: String, scope: FinanceScope.Sha
         "BANK_TRANSFER" -> PaymentMethod.BankTransfer
         "CARD" -> {
             val card = get("card") as? JsonObject ?: throw InvalidFinanceResponse()
-            PaymentMethod.Card(financeId(userId,scope.householdId,text("card_id")),card.text("alias"),card.text("issuer"),spender)
+            PaymentMethod.Card(financeId(userId,scope.householdId,text("card_id")),card.text("alias"),card.text("issuer"),if ("owner" in card) card.person("owner") else spender)
         }
         else -> throw InvalidFinanceResponse()
     }
@@ -45,6 +45,7 @@ internal fun JsonObject.toFinanceExpense(userId: String, scope: FinanceScope.Sha
 }
 
 internal fun NewExpense.financeInput(id: String, userId: String, scope: FinanceScope.Shared, version: Long? = null) = buildJsonObject {
+    if (allowCardSpenderOverride) put("allow_card_spender_override", true)
     put("tags",JsonArray(tags.map { JsonPrimitive(it.name) }.sortedBy { it.content }))
     put("id",id); put("amount",amount.toString());put("date",date.toString());put("category",category.name)
     put("merchant",merchant?.trim()?.takeIf(String::isNotEmpty)?.let(::JsonPrimitive) ?: JsonNull)

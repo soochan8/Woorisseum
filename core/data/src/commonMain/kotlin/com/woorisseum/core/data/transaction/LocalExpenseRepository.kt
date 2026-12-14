@@ -9,6 +9,7 @@ import com.woorisseum.core.data.local.ExpenseEntity
 import com.woorisseum.core.data.local.WoorisseumDatabase
 import com.woorisseum.core.domain.common.AppError
 import com.woorisseum.core.domain.common.AppResult
+import com.woorisseum.core.domain.transaction.model.*
 import com.woorisseum.core.domain.transaction.model.Expense
 import com.woorisseum.core.domain.transaction.model.NewExpense
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
@@ -28,9 +29,23 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private val dao = database.expenseDao()
 
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
-        if (input.scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !input.isValid()) return AppResult.Failure(AppError.InvalidInput)
+        if (input.allowCardSpenderOverride || input.scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !input.isValid()) return AppResult.Failure(AppError.InvalidInput)
         return storageResult {
             database.withWriteTransaction {
+                val id = input.requestId ?: Uuid.random().toString()
+                if (input.requestId != null) {
+                    try { Uuid.parse(id) } catch (_: IllegalArgumentException) { return@withWriteTransaction AppResult.Failure(AppError.InvalidInput) }
+                    dao.findById(id)?.let { row ->
+                        val existing = row.toDomain()
+                        val same = row.householdId == null && existing.amount == input.amount && existing.date == input.date &&
+                            existing.merchant == input.merchant?.trim()?.takeIf(String::isNotEmpty) &&
+                            existing.memo == input.memo?.trim()?.takeIf(String::isNotEmpty) && existing.category == input.category &&
+                            existing.tags == input.tags && existing.spender?.userId == input.spender?.userId &&
+                            (existing.paymentMethod as? PaymentMethod.Card)?.cardId == (input.paymentMethod as? PaymentMethod.Card)?.cardId &&
+                            existing.paymentMethod::class == input.paymentMethod::class
+                        return@withWriteTransaction if (same) AppResult.Success(existing) else AppResult.Failure(AppError.Conflict)
+                    }
+                }
                 val payment = resolvePayment(input.paymentMethod)
                     ?: return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
                 if (payment is PaymentMethod.Card && payment.owner == null) {
@@ -39,7 +54,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 if (payment is PaymentMethod.Card && input.spender?.userId != payment.owner?.userId) {
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
                 }
-                val expense = input.toExpense(Uuid.random().toString(), payment, revision = 0)
+                val expense = input.toExpense(id, payment, revision = 0)
                 dao.insert(expense.toEntity())
                 AppResult.Success(expense)
             }
@@ -57,7 +72,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
         }
         return storageResult {
             database.withWriteTransaction {
-                val original = dao.findById(id)?.takeIf { it.householdId == null }?.toDomain()
+                val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { it.toDomain() }
                     ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
                 if (original.revision != expectedRevision) {
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
@@ -69,13 +84,13 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
                 if (payment is PaymentMethod.Card && !sameHistoricalCard && payment.owner == null) {
                     return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
                 }
-                if (payment is PaymentMethod.Card && input.spender?.userId != payment.owner?.userId) {
+                if (payment is PaymentMethod.Card && !input.allowCardSpenderOverride && input.spender?.userId != payment.owner?.userId) {
                     return@withWriteTransaction AppResult.Failure(AppError.Conflict)
                 }
                 val expense = input.toExpense(id, payment, expectedRevision + 1)
                 val row = expense.toEntity()
                 val changed = dao.update(row.id, expectedRevision, row.amount, row.dateEpochDay,
-                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji, row.tags)
+                    row.merchant, row.category, row.paymentType, row.cardId, row.cardName, row.cardIssuer, row.memo, row.spenderId, row.spenderName, row.spenderEmoji, row.tags, row.cardOwnerSnapshot)
                 if (changed == 1) AppResult.Success(expense) else AppResult.Failure(AppError.Conflict)
             }
         }
@@ -100,7 +115,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
         tags: Set<com.woorisseum.core.domain.transaction.model.ExpenseTag>, expectedRevision: Long, requestId: String): AppResult<Expense> {
         if (scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || expectedRevision < 0 || expectedRevision == Long.MAX_VALUE) return AppResult.Failure(AppError.InvalidInput)
         return storageResult { database.withWriteTransaction {
-            val original = dao.findById(id)?.takeIf { it.householdId == null }?.toDomain()
+            val original = dao.findById(id)?.takeIf { it.householdId == null }?.let { it.toDomain() }
                 ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
             if (original.revision != expectedRevision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
             if (dao.setPersonalTags(id,tags.toStorageTags(),expectedRevision) != 1) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
@@ -140,7 +155,7 @@ internal class LocalExpenseRepository(private val database: WoorisseumDatabase) 
     private suspend fun resolvePayment(requested: PaymentMethod, original: PaymentMethod? = null): PaymentMethod? {
         if (requested !is PaymentMethod.Card) return requested
         if (original is PaymentMethod.Card && requested.cardId == original.cardId) return original
-        val card = database.cardDao().findById(requested.cardId)?.takeIf { it.householdId == null }?.toDomain() ?: return null
+        val card = database.cardDao().findById(requested.cardId)?.takeIf { it.householdId == null }?.let { it.toDomain() } ?: return null
         return PaymentMethod.Card(card.id, card.alias, card.issuer, card.owner)
     }
 }
@@ -153,7 +168,7 @@ private fun NewExpense.isValid(): Boolean {
 private fun NewExpense.toExpense(id: String, payment: PaymentMethod, revision: Long) = Expense(
     id = id, amount = amount, date = date,
     merchant = merchant?.trim()?.takeIf { it.isNotEmpty() }, category = category,
-    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision, spender = payment.spenderFor(spender), tags = tags.toSet(),
+    paymentMethod = payment, memo = memo?.trim()?.takeIf { it.isNotEmpty() }, revision = revision, spender = if (allowCardSpenderOverride) spender else payment.spenderFor(spender), tags = tags.toSet(),
 )
 
 /** 예상 가능한 DB 오류만 변환하며 취소·프로그래밍 오류는 전파한다. */

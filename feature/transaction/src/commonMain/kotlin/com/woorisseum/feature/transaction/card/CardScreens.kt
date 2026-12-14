@@ -54,8 +54,6 @@ fun CardListScreen(
                     CardLoadFailure { onIntent(CardListUiIntent.Retry) }
                 } else {
                 Text(stringResource(Res.string.card_empty_title), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(Res.string.card_empty_description),
-                    modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -85,9 +83,9 @@ fun CardListScreen(
                             headlineContent = { Text(card.alias) },
                             supportingContent = {
                                 Column {
-                                    com.woorisseum.feature.transaction.screen.FinanceScopeLabel(card.scope)
-                                    Text(card.issuer)
+                                    Text(listOfNotNull(card.issuer, card.lastFour).joinToString(" · "))
                                     Text(stringResource(Res.string.card_metadata, cardKindLabel(card.kind), card.owner?.let { spenderLabel(it) } ?: stringResource(Res.string.card_owner_unset)))
+
                                 }
                             },
                             trailingContent = { Text(stringResource(Res.string.card_edit_action)) },
@@ -133,7 +131,6 @@ fun CardEditorScreen(
                 state.loadFailed -> CardLoadFailure { onIntent(CardEditorUiIntent.Retry) }
                 state.notFound -> Text(stringResource(Res.string.card_not_found))
                 else -> {
-                    com.woorisseum.feature.transaction.screen.FinanceScopeLabel(state.scope)
                     CardTextField(state.alias, { onIntent(CardEditorUiIntent.AliasChanged(it)) },
                         stringResource(Res.string.card_alias_label), stringResource(Res.string.card_alias_example),
                         state.aliasRequired, !state.isSaving && !state.saved && !state.savePending, ImeAction.Next)
@@ -167,9 +164,16 @@ fun CardEditorScreen(
                             }
                         }
                     }
+                    WoorisseumTextField(
+                        value = state.lastFour, onValueChange = { onIntent(CardEditorUiIntent.LastFourChanged(it)) },
+                        label = { Text(stringResource(Res.string.card_last_four)) },
+                        supportingText = if (state.lastFourInvalid) { { Text(stringResource(Res.string.card_last_four_error)) } } else null,
+                        isError = state.lastFourInvalid, singleLine = true,
+                        enabled = !state.isSaving && !state.saved && !state.savePending,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (state.ownerRequired) Text(stringResource(Res.string.card_owner_required), color = MaterialTheme.colorScheme.error)
-                    Text(stringResource(Res.string.card_owner_policy), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     state.cardId?.let { id ->
                         WoorisseumTextButton(enabled = !state.isSaving && !state.saved && !state.savePending,
                             onClick = { onOpenMaterials(id) }) { Text(stringResource(Res.string.card_material_title)) }

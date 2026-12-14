@@ -1,5 +1,4 @@
 package com.woorisseum.core.data.transaction.finance
-
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
 import com.woorisseum.core.data.local.*
@@ -191,7 +190,7 @@ internal class FinanceStore(
     private suspend fun cacheCard(row: CardEntity) {
         val dao = db.cardDao()
         if (dao.findById(row.id) == null) dao.insert(row)
-        else dao.updateCached(row.id,row.alias,row.issuer,row.ownerId,row.ownerName,row.ownerEmoji,row.kind,row.revision)
+        else dao.updateCached(row.id,row.alias,row.issuer,row.ownerId,row.ownerName,row.ownerEmoji,row.kind,row.revision,row.lastFour)
     }
 }
 

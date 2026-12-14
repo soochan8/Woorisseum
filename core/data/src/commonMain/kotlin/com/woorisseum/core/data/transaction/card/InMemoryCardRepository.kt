@@ -20,7 +20,8 @@ internal class InMemoryCardRepository : CardRepository {
 
     override fun observeCards() = cards.map { AppResult.Success(it) }
 
-    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun addCard(alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, lastFour: String?): AppResult<RegisteredCard> = mutex.withLock {
+        require(lastFour == null || Regex("[0-9]{4}").matches(lastFour))
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
         val card = RegisteredCard("card-${nextId++}", alias, issuer, owner, kind)
@@ -28,11 +29,12 @@ internal class InMemoryCardRepository : CardRepository {
         AppResult.Success(card)
     }
 
-    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?): AppResult<RegisteredCard> = mutex.withLock {
+    override suspend fun updateCard(id: String, alias: String, issuer: String, owner: ExpenseSpender?, kind: CardKind?, scope: FinanceScope, requestId: String?, expectedRevision: Long?, lastFour: String?): AppResult<RegisteredCard> = mutex.withLock {
+        require(lastFour == null || Regex("[0-9]{4}").matches(lastFour))
         require(alias.isNotBlank() && alias == alias.trim())
         require(issuer.isNotBlank() && issuer == issuer.trim())
         if (cards.value.none { it.id == id }) return@withLock AppResult.Failure(AppError.Storage)
-        val card = RegisteredCard(id, alias, issuer, owner, kind)
+        val card = RegisteredCard(id, alias, issuer, owner, kind, lastFour = lastFour)
         cards.value = cards.value.map { if (it.id == id) card else it }
         AppResult.Success(card)
     }

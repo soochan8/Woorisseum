@@ -70,13 +70,19 @@ internal class SupabaseFinanceDataSource(private val client: SupabaseClient, pri
 
     suspend fun execute(command: com.woorisseum.core.data.local.FinancePendingEntity): AppResult<JsonObject> = request {
         val payload = Json.parseToJsonElement(command.payload) as JsonObject
-        val tagged = command.operation == "SET_EXPENSE_TAGS" ||
-            (command.operation == "UPDATE_EXPENSE" && "tags" in payload || command.operation == "ADD_EXPENSE" && (payload["tags"] as? JsonArray)?.isNotEmpty() == true)
-        val response = try { client.postgrest.rpc(if (tagged) "mutate_shared_finance_v2" else "mutate_shared_finance_v1", buildJsonObject {
+        val tagged=command.operation=="SET_EXPENSE_TAGS" || command.operation in setOf("ADD_EXPENSE","UPDATE_EXPENSE") && "tags" in payload
+        val overrideSpender=command.operation=="UPDATE_EXPENSE" && payload["allow_card_spender_override"]?.jsonPrimitive?.booleanOrNull==true
+        val rpc=when {
+            overrideSpender->"mutate_shared_finance_v4"
+            tagged->"mutate_shared_finance_v2"
+            command.operation in setOf("ADD_CARD","UPDATE_CARD")->"mutate_shared_finance_v3"
+            else->"mutate_shared_finance_v1"
+        }
+        val response = try { client.postgrest.rpc(rpc, buildJsonObject {
             put("p_household_id", command.householdId); put("p_request_id", command.requestId)
             put("p_operation", command.operation); put("p_input", Json.parseToJsonElement(command.payload))
         }).decodeAs<JsonObject>() } catch (error: RestException) {
-            if (tagged && error.statusCode == 404) return@request AppResult.Failure(AppError.Finance(FinanceFailure.ServerUpdateRequired))
+            if (error.statusCode == 404) return@request AppResult.Failure(AppError.Finance(FinanceFailure.ServerUpdateRequired))
             throw error
         }
         if (response["ok"]?.jsonPrimitive?.booleanOrNull != true) return@request AppResult.Failure(response.failure())

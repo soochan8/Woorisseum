@@ -19,14 +19,14 @@ internal interface ExpenseDao {
             merchant = :merchant, category = :category, paymentType = :paymentType,
             cardId = :cardId, cardName = :cardName, cardIssuer = :cardIssuer,
             memo = :memo, spenderId = :spenderId, spenderName = :spenderName,
-            spenderEmoji = :spenderEmoji, tags = :tags, revision = revision + 1
+            spenderEmoji = :spenderEmoji, tags = :tags, cardOwnerSnapshot = :cardOwnerSnapshot, revision = revision + 1
         WHERE id = :id AND revision = :expectedRevision
     """)
     suspend fun update(
         id: String, expectedRevision: Long, amount: Long, dateEpochDay: Long,
         merchant: String?, category: String, paymentType: String,
         cardId: String?, cardName: String?, cardIssuer: String?, memo: String?,
-        spenderId: String?, spenderName: String?, spenderEmoji: String?, tags: String,
+        spenderId: String?, spenderName: String?, spenderEmoji: String?, tags: String, cardOwnerSnapshot: String?,
     ): Int
 
     @Query("DELETE FROM expenses WHERE id=:id AND householdId IS NULL AND revision=:expectedRevision")

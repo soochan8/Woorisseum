@@ -52,7 +52,7 @@ class CardEditorViewModel(
                 is AppResult.Success -> {
                     val card = result.data.firstOrNull { it.id == cardId }
                     _uiState.update { it.copy(alias = card?.alias.orEmpty(), issuer = card?.issuer.orEmpty(),
-                        isLoading = false, notFound = card == null, owner = card?.owner, kind = card?.kind, scope = card?.scope, revision = card?.revision ?: 0,
+                        isLoading = false, notFound = card == null, lastFour = card?.lastFour.orEmpty(), owner = card?.owner, kind = card?.kind, scope = card?.scope, revision = card?.revision ?: 0,
                         availableOwners = (it.availableOwners + listOfNotNull(card?.owner)).distinctBy { owner -> owner.userId }) }
                 }
                 is AppResult.Failure -> _uiState.update { it.copy(isLoading = false, loadFailed = true) }
@@ -79,6 +79,7 @@ class CardEditorViewModel(
             is CardEditorUiIntent.AliasChanged -> _uiState.update {
                 it.copy(alias = intent.value, aliasRequired = it.aliasRequired && intent.value.isBlank(), saveFailed = false)
             }
+            is CardEditorUiIntent.LastFourChanged -> _uiState.update { it.copy(lastFour = intent.value.filter { c -> c in '0'..'9' }.take(4), lastFourInvalid = false) }
             is CardEditorUiIntent.IssuerChanged -> _uiState.update {
                 it.copy(issuer = intent.value, issuerRequired = it.issuerRequired && intent.value.isBlank(), saveFailed = false)
             }
@@ -90,14 +91,16 @@ class CardEditorViewModel(
         val state = pendingState ?: current
         val alias = state.alias.trim()
         val issuer = state.issuer.trim()
-        val invalid = alias.isEmpty() || issuer.isEmpty() || state.owner == null || state.kind == null || state.ownersLoading || state.scope == null
+        val lastFour = state.lastFour.takeIf { it.isNotBlank() }
+        val lastFourInvalid = lastFour != null && !Regex("[0-9]{4}").matches(lastFour)
+        val invalid = lastFourInvalid || alias.isEmpty() || issuer.isEmpty() || state.owner == null || state.kind == null || state.ownersLoading || state.scope == null
         _uiState.value = state.copy(aliasRequired = alias.isEmpty(), issuerRequired = issuer.isEmpty(),
-            isSaving = !invalid, saveFailed = false, ownerRequired = state.owner == null, kindRequired = state.kind == null)
+            isSaving = !invalid, lastFourInvalid = lastFourInvalid, saveFailed = false, ownerRequired = state.owner == null, kindRequired = state.kind == null)
         if (invalid) return
         pendingState = state
         viewModelScope.launch {
-            val result = if (cardId == null) repository.addCard(alias, issuer, state.owner, state.kind, requireNotNull(state.scope), requestId)
-                else repository.updateCard(cardId, alias, issuer, state.owner, state.kind, requireNotNull(state.scope), requestId, state.revision)
+            val result = if (cardId == null) repository.addCard(alias, issuer, state.owner, state.kind, requireNotNull(state.scope), requestId, lastFour)
+                else repository.updateCard(cardId, alias, issuer, state.owner, state.kind, requireNotNull(state.scope), requestId, state.revision, lastFour)
             val pending = result is AppResult.Failure && (result.error == com.woorisseum.core.domain.common.AppError.Finance(com.woorisseum.core.domain.common.FinanceFailure.PendingWrite) || current.savePending && result.error is com.woorisseum.core.domain.common.AppError.Remote)
             if (!pending) pendingState = null
             // 저장 성공은 State에 남겨 수집이 잠시 중단되어도 복귀 시 처리한다.

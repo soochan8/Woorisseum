@@ -30,7 +30,8 @@ private fun HouseholdProfile.toSpender() = ExpenseSpender(userId, name, emoji)
 internal fun ExpenseFormUiState.withPeople(people: ExpensePeople, defaultToSelf: Boolean): ExpenseFormUiState {
     val manual = manualSpender ?: spender?.takeIf { paymentMethod !is PaymentMethod.Card }
         ?: if (defaultToSelf) people.members.firstOrNull { it.userId == people.currentUserId } else null
-    val selected = paymentMethod?.spenderFor(manual) ?: manual.takeIf { paymentMethod !is PaymentMethod.Card }
+    val selected = if (canEditCardSpender && paymentMethod is PaymentMethod.Card) spender ?: paymentMethod.owner
+        else paymentMethod?.spenderFor(manual) ?: manual.takeIf { paymentMethod !is PaymentMethod.Card }
     return copy(spender = selected, manualSpender = manual,
         availableSpenders = (people.members + listOfNotNull(selected)).distinctBy { it.userId },
         spenderLoading = false, spenderLoadFailed = people.failed)

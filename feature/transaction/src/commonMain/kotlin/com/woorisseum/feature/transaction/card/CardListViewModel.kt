@@ -35,7 +35,7 @@ class CardListViewModel(private val repository: CardRepository,
     }
 
     fun onForeground() {
-        viewModelScope.launch { workspaceRepository.refresh() }
+        observeCards()
     }
 
     fun onIntent(intent: CardListUiIntent) {

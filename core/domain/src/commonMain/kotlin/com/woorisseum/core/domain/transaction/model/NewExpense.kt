@@ -18,4 +18,6 @@ data class NewExpense(
     val tags: Set<ExpenseTag> = emptySet(),
     /** 한 번의 저장을 식별하며 응답 유실 시 동일 요청으로 재시도한다. */
     val requestId: String? = null,
+    /** 기존 지출 수정에서만 허용한다. 신규 카드 지출은 카드 소유자로 기록한다. */
+    val allowCardSpenderOverride: Boolean = false,
 )

@@ -46,30 +46,23 @@ internal fun ExpenseForm(
 ) {
     var showCards by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    if(showCards) {
-        val cards = state.availablePaymentMethods.filterIsInstance<com.woorisseum.core.domain.transaction.model.PaymentMethod.Card>()
-        androidx.compose.material3.AlertDialog(onDismissRequest={showCards=false},
-            title={Text(stringResource(Res.string.expense_choose_card))},
-            text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if(cards.isEmpty()) Text(stringResource(Res.string.expense_no_eligible_card))
-                cards.forEach { card ->
-                    WoorisseumTextButton(enabled=enabled,onClick={
-                        onIntent(ExpenseFormUiIntent.PaymentMethodSelected(card));showCards=false
-                    }) { Text(paymentLabel(card)) }
-                }
-            }},
-            confirmButton={WoorisseumTextButton(enabled=enabled,onClick={showCards=false;onOpenCards()}){Text(stringResource(Res.string.card_management_title))}},
-            dismissButton={WoorisseumTextButton(onClick={showCards=false}){Text(stringResource(Res.string.expense_delete_dismiss))}})
+    if (showCards) {
+        val cards = state.availablePaymentMethods.filterIsInstance<PaymentMethod.Card>()
+        ExpenseCardPickerSheet(choices = cards.map { ExpenseCardChoice(it.cardId, it.name,
+            listOfNotNull(it.issuer, it.owner?.name).filter { text -> text.isNotBlank() }.joinToString(" · "),
+            it.owner != null || it.cardId == state.historicalCardId,
+            if (it.owner == null && it.cardId != state.historicalCardId) stringResource(Res.string.expense_card_setup_required) else null) },
+            selectedId = (state.paymentMethod as? PaymentMethod.Card)?.cardId,
+            onSelect = { id -> cards.firstOrNull { it.cardId == id }?.let { onIntent(ExpenseFormUiIntent.PaymentMethodSelected(it)) }; showCards = false },
+            onDismiss = { showCards = false }, onManage = { showCards = false; onOpenCards() },
+            onRefresh = { onIntent(ExpenseFormUiIntent.RetryCards) })
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        FinanceScopeLabel(state.scope)
         ExpenseAmountInput(state.amountInput, state.amountError, { onIntent(ExpenseFormUiIntent.AmountChanged(it)) }, enabled = enabled)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(Res.string.expense_spender_label), style = MaterialTheme.typography.labelLarge)
-            if (state.paymentMethod is PaymentMethod.Card) {
+            if (state.paymentMethod is PaymentMethod.Card && !state.canEditCardSpender) {
                 Text(spenderLabel(state.spender), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(Res.string.expense_card_owner_policy), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (state.cardOwnerMissing) Text(stringResource(Res.string.expense_card_owner_required),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             } else if (state.spenderLoading) {
@@ -175,7 +168,7 @@ internal fun ExpenseForm(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpenseDateDialog(date: LocalDate, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
+internal fun ExpenseDateDialog(date: LocalDate, onDismiss: () -> Unit, onConfirm: (LocalDate) -> Unit) {
     // Material 날짜 선택기의 millis는 UTC 날짜다. 기기 시간대로 변환하면 날짜가 바뀔 수 있다.
     val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.toEpochDays() * 86_400_000L)
     DatePickerDialog(

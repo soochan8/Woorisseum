@@ -28,6 +28,8 @@ data class CardEditorUiState(
     val cardId: String? = null,
     val alias: String = "",
     val issuer: String = "",
+    val lastFour: String = "",
+    val lastFourInvalid: Boolean = false,
     val aliasRequired: Boolean = false,
     val issuerRequired: Boolean = false,
     val isLoading: Boolean = false,
@@ -54,6 +56,7 @@ sealed interface CardEditorUiIntent {
     data class KindSelected(val kind: CardKind) : CardEditorUiIntent
     data object RetryOwners : CardEditorUiIntent
     data class AliasChanged(val value: String) : CardEditorUiIntent
+    data class LastFourChanged(val value: String) : CardEditorUiIntent
     data class IssuerChanged(val value: String) : CardEditorUiIntent
     data object Retry : CardEditorUiIntent
     data object Save : CardEditorUiIntent

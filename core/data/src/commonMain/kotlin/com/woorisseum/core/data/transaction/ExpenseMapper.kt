@@ -5,6 +5,7 @@ import com.woorisseum.core.domain.transaction.model.Expense
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
 import com.woorisseum.core.domain.transaction.model.PaymentMethod
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.*
 import com.woorisseum.core.domain.transaction.model.ExpenseSpender
 import com.woorisseum.core.domain.household.ProfileEmoji
 
@@ -25,6 +26,7 @@ internal fun Expense.toEntity(): ExpenseEntity {
             PaymentMethod.BankTransfer -> "BANK_TRANSFER"
             is PaymentMethod.Card -> "CARD"
         },
+        cardOwnerSnapshot = card?.let { encodeCardOwner(it.owner) },
         cardId = card?.cardId, cardName = card?.name, cardIssuer = card?.issuer,
         memo = memo, revision = revision, tags = tags.toStorageTags(),
         householdId = (scope as? com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared)?.householdId,
@@ -60,7 +62,7 @@ internal fun ExpenseEntity.toDomain(): Expense {
         }
         ExpenseSpender(id, spenderName, emoji)
     }
-    val payment = (paymentMethod as? PaymentMethod.Card)?.copy(owner = spender) ?: paymentMethod
+    val payment = (paymentMethod as? PaymentMethod.Card)?.copy(owner = if (cardOwnerSnapshot == null) spender else decodeCardOwner(cardOwnerSnapshot)) ?: paymentMethod
     return Expense(id, amount, date, merchant, category, payment, memo, revision, spender, householdId?.let { com.woorisseum.core.domain.transaction.finance.FinanceScope.Shared(it) } ?: com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal, tags.toDomainTags())
 }
 
@@ -88,4 +90,23 @@ private fun String.toDomainTags(): Set<com.woorisseum.core.domain.transaction.mo
     }
     if (values.distinct().size != values.size) throw InvalidExpenseRecord()
     return values.toSet()
+}
+
+private fun encodeCardOwner(owner: ExpenseSpender?): String = if (owner == null) "null" else buildJsonObject {
+    put("id", owner.userId); put("name", owner.name?.let(::JsonPrimitive) ?: JsonNull)
+    put("emoji", owner.emoji?.toExpenseStorageCode()?.let(::JsonPrimitive) ?: JsonNull)
+}.toString()
+private fun decodeCardOwner(value: String): ExpenseSpender? {
+    val raw = try { Json.parseToJsonElement(value) } catch (_: kotlinx.serialization.SerializationException) { throw InvalidExpenseRecord() }
+    if (raw == JsonNull) return null
+    val row = raw as? JsonObject ?: throw InvalidExpenseRecord()
+    fun text(key: String): String? {
+        val element = row[key] ?: throw InvalidExpenseRecord()
+        if (element == JsonNull) return null
+        return (element as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw InvalidExpenseRecord()
+    }
+    val id = text("id")?.takeIf { it.isNotBlank() } ?: throw InvalidExpenseRecord()
+    val code = text("emoji")
+    val emoji = code?.let { ProfileEmoji.entries.firstOrNull { emoji -> emoji.toExpenseStorageCode() == it } ?: throw InvalidExpenseRecord() }
+    return ExpenseSpender(id, text("name"), emoji)
 }

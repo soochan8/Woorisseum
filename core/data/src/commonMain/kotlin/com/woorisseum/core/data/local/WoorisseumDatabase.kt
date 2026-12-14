@@ -9,14 +9,15 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
-/** 지출자 식별 정보를 추가하며 기존 내역은 미지정 상태로 보존한다. */
+/** 카드 자료에 검토한 조건을 선택 정보로 추가하며 기존 카드·사진·지출은 보존한다. */
 @Database(
-    entities = [FinanceWorkspaceEntity::class, FinancePendingEntity::class, CardMaterialEntity::class, CardMaterialPhotoEntity::class, CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripItemEntity::class],
-    version = 10, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
+    entities = [CardSharingEntity::class, FinanceWorkspaceEntity::class, FinancePendingEntity::class, CardMaterialEntity::class, CardMaterialPhotoEntity::class, CardEntity::class, ExpenseEntity::class, BudgetEntity::class, FixedExpenseEntity::class, FixedExpenseVersionEntity::class, ShoppingSettingsEntity::class, ShoppingCategoryEntity::class, ShoppingItemEntity::class, ShoppingTripEntity::class, ShoppingTripItemEntity::class],
+    version = 14, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14)],
 )
 @ConstructedBy(WoorisseumDatabaseConstructor::class)
 internal abstract class WoorisseumDatabase : RoomDatabase() {
+    abstract fun cardSharingDao(): CardSharingDao
     abstract fun financeDao(): FinanceDao
     abstract fun shoppingTripDao(): ShoppingTripDao
     abstract fun shoppingDao(): ShoppingDao

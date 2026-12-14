@@ -24,7 +24,7 @@ internal fun ExpenseFormUiState.withCards(
         available.filterIsInstance<PaymentMethod.Card>().firstOrNull { it.cardId == selectedCard.cardId }
     return copy(availablePaymentMethods = available, paymentMethod = selected, cardLoadFailed = false,
         spender = if (selectedCard != null) {
-            if (selected is PaymentMethod.Card) selected.owner else manualSpender
+            if (selected is PaymentMethod.Card) { if (canEditCardSpender) spender else selected.owner } else manualSpender
         } else spender)
 }
 
