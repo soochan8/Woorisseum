@@ -175,6 +175,20 @@ internal class FinanceStore(
                         if (row.deleted()) db.cardDao().delete(card.id) else cacheCard(card)
                     }
                 }
+                "BATCH_UPDATE_EXPENSES" -> {
+                    val items=row["expenses"] as? JsonArray ?: throw InvalidFinanceResponse()
+                    val input=Json.parseToJsonElement(command.payload) as JsonObject
+                    val targets=input["targets"] as? JsonArray ?: throw InvalidFinanceResponse()
+                    financeCheck(items.size==targets.size && items.size in 1..com.woorisseum.core.domain.transaction.model.MAX_EXPENSE_BATCH_SIZE)
+                    val expenses=items.map { (it as? JsonObject ?: throw InvalidFinanceResponse()).toFinanceExpense(command.userId,scope).toEntity().copy(cacheUserId=command.userId) }
+                    financeCheck(expenses.map { it.id }.toSet()==targets.map {
+                        financeId(command.userId,command.householdId,(it as JsonObject).text("id"))
+                    }.toSet())
+                    expenses.forEach { expense ->
+                        val old=db.expenseDao().findById(expense.id)
+                        if(old==null || old.revision<=expense.revision) db.expenseDao().cache(cipher.sealExpense(expense))
+                    }
+                }
                 "ADD_EXPENSE", "UPDATE_EXPENSE", "DELETE_EXPENSE", "SET_EXPENSE_TAGS" -> {
                     val expense = row.toFinanceExpense(command.userId,scope).toEntity().copy(cacheUserId=command.userId)
                     val old = db.expenseDao().findById(expense.id)

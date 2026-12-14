@@ -16,6 +16,26 @@ import kotlin.uuid.Uuid
 /** 개인 원본은 유지하고 현재 사용자·공간의 공동 캐시만 함께 조회한다. */
 internal class DefaultExpenseRepository(private val db: WoorisseumDatabase, private val local: LocalExpenseRepository,
     private val store: FinanceStore, private val cipher: LocalFieldCipher) : ExpenseRepository {
+    override suspend fun updateExpenses(targets: List<ExpenseBatchTarget>, scope: FinanceScope,
+        patch: ExpenseBatchPatch, requestId: String): AppResult<Unit> = financeStorage {
+        if (!patch.isValid() || targets.isEmpty() || targets.size > MAX_EXPENSE_BATCH_SIZE ||
+            targets.distinctBy { it.id }.size != targets.size || targets.any { it.revision<0 || it.revision==Long.MAX_VALUE })
+            return@financeStorage AppResult.Failure(AppError.InvalidInput)
+        if (scope==FinanceScope.Personal) return@financeStorage local.updateExpenses(targets,scope,patch,requestId)
+        val context=store.load()
+        if (context is AppResult.Failure) return@financeStorage context
+        val workspace=(context as AppResult.Success).data
+        if (workspace.scope!=scope || workspace.userId==null) return@financeStorage scopeChanged()
+        val user=requireNotNull(workspace.userId)
+        val shared=scope as FinanceScope.Shared
+        val args=try { expenseBatchInput(targets,patch,user,shared) }
+            catch (_: IllegalArgumentException) { return@financeStorage AppResult.Failure(AppError.InvalidInput) }
+        when(val result=store.execute(shared,requestId,"BATCH_UPDATE_EXPENSES",args)) {
+            is AppResult.Failure -> result
+            is AppResult.Success -> AppResult.Success(Unit)
+        }
+    }
+
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
         if (input.scope == FinanceScope.Personal) {
             val workspace = store.load()

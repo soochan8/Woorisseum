@@ -6,6 +6,15 @@ import kotlinx.datetime.YearMonth
 
 /** Screen이 전달하고 ViewModel이 처리하는 사용자 동작이다. */
 sealed interface ExpenseListUiIntent {
+    data object ToggleSelectionMode : ExpenseListUiIntent
+    data class ToggleExpenseSelection(val expenseId: String) : ExpenseListUiIntent
+    data object SelectAllExpenses : ExpenseListUiIntent
+    data object OpenBatchEditor : ExpenseListUiIntent
+    data object CloseBatchEditor : ExpenseListUiIntent
+    data object ResetBatchSelection : ExpenseListUiIntent
+    data class ChangeBatchPatch(val patch: com.woorisseum.core.domain.transaction.model.ExpenseBatchPatch) : ExpenseListUiIntent
+    data object SaveBatch : ExpenseListUiIntent
+
     data class DeleteExpense(val expenseId: String, val expectedRevision: Long) : ExpenseListUiIntent
     data object RetryDelete : ExpenseListUiIntent
     data object DismissDeleteError : ExpenseListUiIntent

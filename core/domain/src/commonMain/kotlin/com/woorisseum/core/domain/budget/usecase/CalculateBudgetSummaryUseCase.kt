@@ -2,7 +2,9 @@ package com.woorisseum.core.domain.budget.usecase
 
 import com.woorisseum.core.domain.budget.model.BudgetCategorySummary
 import com.woorisseum.core.domain.budget.model.BudgetSummary
+import com.woorisseum.core.domain.transaction.model.countsTowardsSpending
 import com.woorisseum.core.domain.transaction.model.ExpenseCategory
+import com.woorisseum.core.domain.transaction.model.countsTowardsSpending
 import com.woorisseum.core.domain.transaction.model.Expense
 
 /** 전달된 분류별 합계로 예산 현황을 계산한다. 거래 조회·저장·화면 상태는 담당하지 않는다. */
@@ -14,7 +16,7 @@ class CalculateBudgetSummaryUseCase {
         val overflowed = mutableSetOf<ExpenseCategory>()
         var total = 0L
         var totalOverflow = false
-        for (expense in expenses) {
+        for (expense in expenses.filter { it.countsTowardsSpending }) {
             require(expense.amount >= 0L)
             val categoryTotal = totals.getValue(expense.category)
             if (expense.amount > Long.MAX_VALUE - categoryTotal) overflowed += expense.category

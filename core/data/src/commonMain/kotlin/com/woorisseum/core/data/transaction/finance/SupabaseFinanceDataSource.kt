@@ -70,9 +70,11 @@ internal class SupabaseFinanceDataSource(private val client: SupabaseClient, pri
 
     suspend fun execute(command: com.woorisseum.core.data.local.FinancePendingEntity): AppResult<JsonObject> = request {
         val payload = Json.parseToJsonElement(command.payload) as JsonObject
+        val latest=command.operation=="BATCH_UPDATE_EXPENSES" || (payload["tags"] as? JsonArray)?.any { it.jsonPrimitive.contentOrNull=="EXCLUDED" }==true
         val tagged=command.operation=="SET_EXPENSE_TAGS" || command.operation in setOf("ADD_EXPENSE","UPDATE_EXPENSE") && "tags" in payload
         val overrideSpender=command.operation=="UPDATE_EXPENSE" && payload["allow_card_spender_override"]?.jsonPrimitive?.booleanOrNull==true
         val rpc=when {
+            latest->"mutate_shared_finance_v5"
             overrideSpender->"mutate_shared_finance_v4"
             tagged->"mutate_shared_finance_v2"
             command.operation in setOf("ADD_CARD","UPDATE_CARD")->"mutate_shared_finance_v3"

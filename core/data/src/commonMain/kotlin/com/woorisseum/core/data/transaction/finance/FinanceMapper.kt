@@ -67,3 +67,20 @@ private fun JsonObject.financeTags(): Set<ExpenseTag> {
     financeCheck(values.distinct().size == values.size)
     return values.toSet()
 }
+
+internal fun expenseBatchInput(targets: List<ExpenseBatchTarget>, patch: ExpenseBatchPatch,
+    user: String, scope: FinanceScope.Shared) = buildJsonObject {
+    put("targets",JsonArray(targets.map { target -> buildJsonObject {
+        put("id",serverId(target.id,user,scope));put("expected_revision",target.revision.toString())
+    } }))
+    put("patch",buildJsonObject {
+        patch.spender?.let { put("spender_id",it.userId) }
+        patch.date?.let { put("date",it.toString()) };patch.category?.let { put("category",it.name) }
+        patch.paymentMethod?.let { payment ->
+            put("payment_type",when(payment) { PaymentMethod.Cash->"CASH";PaymentMethod.BankTransfer->"BANK_TRANSFER";is PaymentMethod.Card->"CARD" })
+            if(payment is PaymentMethod.Card) put("card_id",serverId(payment.cardId,user,scope))
+        }
+        put("add_tags",JsonArray(patch.addTags.sortedBy { it.name }.map { JsonPrimitive(it.name) }))
+        put("remove_tags",JsonArray(patch.removeTags.sortedBy { it.name }.map { JsonPrimitive(it.name) }))
+    })
+}

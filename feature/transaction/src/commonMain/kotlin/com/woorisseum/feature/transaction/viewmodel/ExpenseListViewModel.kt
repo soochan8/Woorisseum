@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.woorisseum.core.domain.transaction.card.CardRepository
 import com.woorisseum.core.domain.transaction.model.*
+import com.woorisseum.feature.transaction.model.ExpenseBatchEditorUiState
+import com.woorisseum.feature.transaction.model.ExpenseOperationError
 import com.woorisseum.core.domain.transaction.model.Expense
 import com.woorisseum.core.domain.transaction.repository.ExpenseRepository
 import com.woorisseum.core.domain.transaction.search.ExpenseSearch
@@ -87,7 +89,7 @@ class ExpenseListViewModel(
         viewModelScope.launch {
             people = loadExpensePeople(sessionRepository, householdRepository)
             peopleLoading = false
-            _uiState.update(::present)
+            _uiState.update { present(it.copy(availableSpenders=people?.members.orEmpty())) }
         }
     }
 
@@ -127,7 +129,7 @@ class ExpenseListViewModel(
                     val selected = state.filters.paymentMethod?.takeIf { filter ->
                         methods.any { it.toExpensePaymentFilter() == filter }
                     }
-                    present(state.copy(cardLoadFailed = false, availablePaymentMethods = methods, filters = state.filters.copy(paymentMethod = selected)))
+                    present(state.copy(availableBatchCards=cards,cardLoadFailed = false, availablePaymentMethods = methods, filters = state.filters.copy(paymentMethod = selected)))
                 }
             }
         }
@@ -207,8 +209,73 @@ class ExpenseListViewModel(
         }
     }
 
+    private var batchTargets: List<ExpenseBatchTarget> = emptyList()
+    private var batchRequestId: String? = null
+    private fun selectableRows() = _uiState.value.dayGroups.flatMap { it.expenses }
+    private fun selectExpense(id: String) {
+        val state=_uiState.value
+        if(!state.selectionMode || state.batchEditor!=null) return
+        val row=selectableRows().firstOrNull { it.id==id } ?: return
+        val selected=selectableRows().firstOrNull { it.id in state.selectedExpenseIds }
+        if(row.id !in state.selectedExpenseIds && (state.selectedExpenseIds.size>=MAX_EXPENSE_BATCH_SIZE || selected!=null && selected.scope!=row.scope)) return
+        _uiState.update { it.copy(selectedExpenseIds=if(id in it.selectedExpenseIds) it.selectedExpenseIds-id else it.selectedExpenseIds+id) }
+    }
+    private fun openBatchEditor() {
+        val state=_uiState.value
+        if(state.batchEditor!=null) { _uiState.update { it.copy(batchEditor=it.batchEditor?.copy(visible=true)) };return }
+        val rows=selectableRows().filter { it.id in state.selectedExpenseIds }
+        if(rows.isEmpty() || rows.size>MAX_EXPENSE_BATCH_SIZE || rows.map { it.scope }.distinct().size!=1) return
+        batchTargets=rows.map { ExpenseBatchTarget(it.id,it.revision) };batchRequestId=kotlin.uuid.Uuid.random().toString()
+        _uiState.update { it.copy(batchEditor=ExpenseBatchEditorUiState(rows.size,scope=rows.first().scope,initialDate=(cached?.second as? AppResult.Success)?.data?.firstOrNull { it.id==rows.first().id }?.date ?: today())) }
+    }
+    private fun saveBatch() {
+        val editor=_uiState.value.batchEditor ?: return
+        val request=batchRequestId ?: return
+        if(editor.isSaving || !editor.patch.isValid() || editor.error==ExpenseOperationError.CONFLICT || editor.error==ExpenseOperationError.NOT_FOUND) return
+        val targets=batchTargets.toList()
+        _uiState.update { it.copy(batchEditor=editor.copy(isSaving=true,error=null)) }
+        viewModelScope.launch {
+            when(val result=repository.updateExpenses(targets,editor.scope,editor.patch,request)) {
+                is AppResult.Success -> {
+                    batchTargets=emptyList();batchRequestId=null
+                    _uiState.update { it.copy(selectionMode=false,selectedExpenseIds=emptySet(),batchEditor=null,batchSavedCount=targets.size) }
+                }
+                is AppResult.Failure -> {
+                    val error=result.error.toExpenseOperationError()
+                    val pending=error==ExpenseOperationError.PENDING || editor.pending && result.error is com.woorisseum.core.domain.common.AppError.Remote
+                    _uiState.update { state -> state.copy(batchEditor=state.batchEditor?.copy(isSaving=false,pending=pending,
+                        error=if(pending) ExpenseOperationError.PENDING else error)) }
+                    if(!pending) batchRequestId=kotlin.uuid.Uuid.random().toString()
+                }
+            }
+        }
+    }
+
     fun onIntent(intent: ExpenseListUiIntent) {
         when (intent) {
+            ExpenseListUiIntent.ToggleSelectionMode -> if (_uiState.value.batchEditor?.let { it.pending || it.isSaving } != true && _uiState.value.deletingExpenseId==null && _uiState.value.pendingDeleteId==null) {
+                _uiState.update { it.copy(selectionMode=!it.selectionMode,selectedExpenseIds=emptySet(),batchEditor=null,tagEditor=null,batchSavedCount=null) }
+            }
+            is ExpenseListUiIntent.ToggleExpenseSelection -> selectExpense(intent.expenseId)
+            ExpenseListUiIntent.SelectAllExpenses -> if(_uiState.value.batchEditor==null) {
+                val rows=selectableRows();val selected=rows.firstOrNull { it.id in _uiState.value.selectedExpenseIds }
+                val scope=selected?.scope ?: rows.firstOrNull()?.scope
+                val ids=rows.filter { it.scope==scope }.take(MAX_EXPENSE_BATCH_SIZE).map { it.id }.toSet()
+                _uiState.update { it.copy(selectedExpenseIds=if(it.selectedExpenseIds==ids) emptySet() else ids) }
+            }
+            ExpenseListUiIntent.OpenBatchEditor -> openBatchEditor()
+            ExpenseListUiIntent.CloseBatchEditor -> if(_uiState.value.batchEditor?.isSaving!=true) _uiState.update {
+                it.copy(batchEditor=if(it.batchEditor?.pending==true) it.batchEditor.copy(visible=false) else null)
+            }
+            ExpenseListUiIntent.ResetBatchSelection -> if(_uiState.value.batchEditor?.let { it.pending || it.isSaving }!=true) {
+                batchTargets=emptyList();batchRequestId=null
+                _uiState.update { it.copy(batchEditor=null,selectedExpenseIds=emptySet()) };observeExpenses()
+            }
+            is ExpenseListUiIntent.ChangeBatchPatch -> _uiState.update { state ->
+                val editor=state.batchEditor ?: return@update state
+                if(editor.isSaving || editor.pending) state else state.copy(batchEditor=editor.copy(patch=intent.patch,error=editor.error.takeIf { it==ExpenseOperationError.CONFLICT || it==ExpenseOperationError.NOT_FOUND }))
+            }
+            ExpenseListUiIntent.SaveBatch -> saveBatch()
             is ExpenseListUiIntent.SelectTag -> _uiState.update {
                 present(it.copy(isSearchOpen = intent.tag != null || it.isSearchOpen,
                     searchPeriod = if (intent.tag != null && !it.isSearchOpen) ExpenseSearchPeriod() else it.searchPeriod,
@@ -305,6 +372,11 @@ class ExpenseListViewModel(
             pendingDeleteId = previousState.pendingDeleteId,
             deleteError = previousState.deleteError,
             tagEditor = previousState.tagEditor,
+            selectionMode=previousState.selectionMode,
+            selectedExpenseIds=previousState.selectedExpenseIds,
+            batchEditor=previousState.batchEditor,
+            availableSpenders=previousState.availableSpenders,
+            availableBatchCards=previousState.availableBatchCards,
             isSearchOpen = previousState.isSearchOpen,
             searchQuery = previousState.searchQuery,
             searchPeriod = previousState.searchPeriod,

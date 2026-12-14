@@ -9,6 +9,12 @@ import kotlinx.datetime.YearMonth
 /** 목록 화면이 그릴 값이다. 합계·필터·날짜별 그룹은 화면 바깥에서 준비한다. */
 data class ExpenseListUiState(
     val month: YearMonth,
+    val selectionMode: Boolean = false,
+    val selectedExpenseIds: Set<String> = emptySet(),
+    val batchEditor: ExpenseBatchEditorUiState? = null,
+    val batchSavedCount: Int? = null,
+    val availableBatchCards: List<com.woorisseum.core.domain.transaction.card.RegisteredCard> = emptyList(),
+    val availableSpenders: List<ExpenseSpender> = emptyList(),
     // 두 구성원과 월별 원본이 확인됐을 때 집계한다. 미지정 지출을 임의로 배분하지 않는다.
     val comparison: ExpenseComparisonUiModel? = null,
     val comparisonOverflow: Boolean = false,
@@ -72,3 +78,11 @@ data class ExpenseTagEditorUiState(
     val error: ExpenseOperationError? = null,
 )
 data class CardIssuerSpendingUiModel(val issuer: String, val amountText: String, val count: Int, val overflow: Boolean)
+
+data class ExpenseBatchEditorUiState(
+    val count: Int, val patch: com.woorisseum.core.domain.transaction.model.ExpenseBatchPatch = com.woorisseum.core.domain.transaction.model.ExpenseBatchPatch(),
+    val scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+    val initialDate: LocalDate,
+    val visible: Boolean = true, val isSaving: Boolean = false, val pending: Boolean = false,
+    val error: ExpenseOperationError? = null,
+)

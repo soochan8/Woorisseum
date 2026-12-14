@@ -21,6 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun expenseTagLabel(tag: ExpenseTag): String = stringResource(when(tag) {
     ExpenseTag.REDUCIBLE -> Res.string.expense_tag_reducible
     ExpenseTag.FIXED_COST -> Res.string.expense_tag_fixed
+    ExpenseTag.EXCLUDED -> Res.string.expense_tag_excluded
 })
 
 @Composable

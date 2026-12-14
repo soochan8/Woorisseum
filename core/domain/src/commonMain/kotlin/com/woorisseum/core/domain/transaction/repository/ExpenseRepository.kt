@@ -12,6 +12,11 @@ import kotlinx.datetime.YearMonth
  * 예상 가능한 저장소 실패는 AppResult.Failure로 전달하고, 코루틴 취소는 그대로 전파한다.
  */
 interface ExpenseRepository {
+    /** 같은 범위 최대 100건을 전부 성공 또는 전부 취소한다. 재시도는 입력·requestId를 유지한다. */
+    suspend fun updateExpenses(targets: List<com.woorisseum.core.domain.transaction.model.ExpenseBatchTarget>,
+        scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+        patch: com.woorisseum.core.domain.transaction.model.ExpenseBatchPatch, requestId: String): AppResult<Unit>
+
     /**
      * 양의 정수 금액을 등록한다. 미래 날짜는 허용하며 사용처·메모는 공백 정리 후 미입력을 null로 저장한다.
      * 잘못된 금액·선택 불가능한 카드는 InvalidInput이다. 카드 표시값은 현재 등록 정보로 확정한다.

@@ -56,6 +56,11 @@ fun ExpenseListRoute(
         }
     }
 
+    androidx.navigationevent.compose.NavigationBackHandler(
+        state=androidx.navigationevent.compose.rememberNavigationEventState(androidx.navigationevent.NavigationEventInfo.None),
+        isBackEnabled=state.selectionMode && state.batchEditor==null,
+        onBackCompleted={viewModel.onIntent(ExpenseListUiIntent.ToggleSelectionMode)})
+
     ExpenseListScreen(
         state = state,
         onIntent = viewModel::onIntent,

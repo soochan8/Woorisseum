@@ -17,9 +17,10 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
     val criteria = ExpenseSearch(if (isSearchOpen) null else month, if (isSearchOpen) searchQuery else "",
         filters.category, range?.start, range?.endInclusive, payment, filters.tag)
     val visible = expenses.filter(criteria::matches).sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.id })
-    val monthTotal = monthItems.totalOrNull()
-    val resultTotal = visible.totalOrNull()
+    val monthTotal = monthItems.filter { it.countsTowardsSpending }.totalOrNull()
+    val resultTotal = visible.filter { it.countsTowardsSpending || filters.tag == ExpenseTag.EXCLUDED }.totalOrNull()
     return copy(
+        selectedExpenseIds=if(batchEditor!=null) selectedExpenseIds else selectedExpenseIds.intersect(visible.map { it.id }.toSet()),
         issuerSpending = visible.filter { it.paymentMethod is PaymentMethod.Card }.groupBy {
             (it.paymentMethod as PaymentMethod.Card).issuer.trim()
         }.entries.sortedBy { it.key }.map { (issuer, rows) ->
@@ -31,7 +32,7 @@ internal fun ExpenseListUiState.withExpenseResults(expenses: List<Expense>): Exp
         resultAmountText = resultTotal?.amountText().orEmpty(), resultAmountOverflow = resultTotal == null, resultCount = visible.size,
         hasExpensesInMonth = monthItems.isNotEmpty(),
         dayGroups = visible.groupBy { it.date }.map { (date, items) ->
-            val dayTotal = items.totalOrNull()
+            val dayTotal = items.filter { it.countsTowardsSpending || filters.tag == ExpenseTag.EXCLUDED }.totalOrNull()
             ExpenseDayUiModel(date, "", dayTotal?.amountText().orEmpty(), items.map { item ->
                 ExpenseItemUiModel(item.id, item.merchant.orEmpty(), item.amount.amountText(), item.category,
                     paymentMethodName = "", tags = item.tags, scope = item.scope, revision = item.revision, spender = item.spender, memo = item.memo, paymentMethod = item.paymentMethod)

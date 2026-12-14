@@ -29,6 +29,34 @@ import kotlin.uuid.Uuid
 internal class LocalExpenseRepository(private val database: WoorisseumDatabase, private val cipher: LocalFieldCipher) : ExpenseRepository {
     private val dao = database.expenseDao()
 
+    override suspend fun updateExpenses(targets: List<ExpenseBatchTarget>, scope: com.woorisseum.core.domain.transaction.finance.FinanceScope,
+        patch: ExpenseBatchPatch, requestId: String): AppResult<Unit> {
+        if (scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !patch.isValid() ||
+            targets.isEmpty() || targets.size > MAX_EXPENSE_BATCH_SIZE || targets.distinctBy { it.id }.size != targets.size ||
+            targets.any { it.revision < 0 || it.revision == Long.MAX_VALUE }) return AppResult.Failure(AppError.InvalidInput)
+        return try { storageResult { database.withWriteTransaction {
+            val originals = mutableListOf<Expense>()
+            for (target in targets) {
+                val row = dao.findById(target.id)?.takeIf { it.householdId == null }
+                    ?: return@withWriteTransaction AppResult.Failure(AppError.NotFound)
+                if (row.revision != target.revision) return@withWriteTransaction AppResult.Failure(AppError.Conflict)
+                originals += cipher.openExpense(row).toDomain()
+            }
+            val payment = patch.paymentMethod?.let { resolvePayment(it) }
+            if (patch.paymentMethod != null && payment == null || payment is PaymentMethod.Card && payment.owner == null)
+                return@withWriteTransaction AppResult.Failure(AppError.InvalidInput)
+            val updated = originals.map { it.withBatchPatch(patch,payment).copy(revision=it.revision+1) }
+            for (expense in updated) {
+                val row=cipher.sealExpense(expense.toEntity())
+                if (dao.update(row.id,row.revision-1,row.amount,row.dateEpochDay,row.merchant,row.category,row.paymentType,
+                    row.cardId,row.cardName,row.cardIssuer,row.memo,row.spenderId,row.spenderName,row.spenderEmoji,row.tags,row.cardOwnerSnapshot)!=1)
+                    throw BatchWriteConflict()
+            }
+            AppResult.Success(Unit)
+        } } } catch (_: BatchWriteConflict) { AppResult.Failure(AppError.Conflict) }
+    }
+
+
     override suspend fun addExpense(input: NewExpense): AppResult<Expense> {
         if (input.allowCardSpenderOverride || input.scope != com.woorisseum.core.domain.transaction.finance.FinanceScope.Personal || !input.isValid()) return AppResult.Failure(AppError.InvalidInput)
         return storageResult {
@@ -184,3 +212,5 @@ private suspend fun <T> storageResult(block: suspend () -> AppResult<T>): AppRes
 } catch (_: InvalidExpenseRecord) {
     AppResult.Failure(AppError.Storage)
 }
+
+private class BatchWriteConflict : Exception()

@@ -4,8 +4,9 @@ package com.woorisseum.core.domain.transaction.model
 data class ExpenseSpendingSummary(val totals: Map<String, Long?>, val excludedCount: Int, val excludedTotal: Long?)
 
 fun List<Expense>.spendingSummary(memberIds: Set<String>): ExpenseSpendingSummary {
-    val grouped = groupBy { it.spender?.userId }
-    val excluded = filter { it.spender?.userId !in memberIds }
+    val included = filter { it.countsTowardsSpending }
+    val grouped = included.groupBy { it.spender?.userId }
+    val excluded = included.filter { it.spender?.userId !in memberIds }
     return ExpenseSpendingSummary(memberIds.associateWith { grouped[it].orEmpty().expenseTotalOrNull() },
         excluded.size, excluded.expenseTotalOrNull())
 }

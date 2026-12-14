@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,13 +82,23 @@ fun ExpenseListScreen(
     val listState = rememberLazyListState()
     LaunchedEffect(listState.isScrollInProgress) { if (listState.isScrollInProgress) revealedExpenseId = null }
     LaunchedEffect(state.month,state.searchQuery,state.filters,state.isSearchOpen) { revealedExpenseId = null }
+    state.batchEditor?.takeIf { it.visible }?.let { editor ->
+        ExpenseBatchEditorSheet(editor,state.availableSpenders,state.availableBatchCards.filter { it.scope==editor.scope },onIntent)
+    }
     state.tagEditor?.let { ExpenseTagEditorDialog(it,onIntent) }
     if(showIssuerSpending) CardIssuerSpendingDialog(state.issuerSpending) { showIssuerSpending=false }
     Scaffold(
         modifier = modifier.imePadding(),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
-        bottomBar = { if (!state.isSearchOpen) ExpenseAddBar(onClick = { onIntent(ExpenseListUiIntent.AddExpense) }) },
+        bottomBar = { if(state.selectionMode) {
+            WoorisseumBottomActionBar {
+                WoorisseumPrimaryButton(enabled=state.selectedExpenseIds.isNotEmpty() && state.batchEditor?.isSaving!=true,
+                    modifier=Modifier.fillMaxWidth(),onClick={onIntent(ExpenseListUiIntent.OpenBatchEditor)}) {
+                    Text(stringResource(if(state.batchEditor?.pending==true) Res.string.expense_tags_check else Res.string.expense_batch_edit))
+                }
+            }
+        } else if (!state.isSearchOpen) ExpenseAddBar(onClick = { onIntent(ExpenseListUiIntent.AddExpense) }) },
     ) { contentPadding ->
         // 검색창·필터도 함께 스크롤하여 좁은 화면과 키보드 표시 중에 콘텐츠가 가려지지 않게 한다.
         LazyColumn(Modifier.fillMaxSize().padding(contentPadding), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -102,13 +113,29 @@ fun ExpenseListScreen(
                     }
                 })
             }
+            item(key="selection") {
+                Row(Modifier.fillMaxWidth().padding(horizontal=24.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(state.selectionMode) {
+                        Text(stringResource(Res.string.expense_batch_selected,state.selectedExpenseIds.size),Modifier.weight(1f),style=MaterialTheme.typography.labelLarge)
+                        WoorisseumTextButton(enabled=state.batchEditor==null,onClick={onIntent(ExpenseListUiIntent.SelectAllExpenses)}) {Text(stringResource(Res.string.expense_batch_select_all))}
+                    } else Spacer(Modifier.weight(1f))
+                    WoorisseumTextButton(enabled=state.isExpenseSourceReady && state.batchEditor?.let { it.isSaving || it.pending }!=true && state.deletingExpenseId==null && state.pendingDeleteId==null,
+                        onClick={focusManager.clearFocus();keyboard?.hide();revealedExpenseId=null;onIntent(ExpenseListUiIntent.ToggleSelectionMode)}) {
+                        Text(stringResource(if(state.selectionMode) Res.string.expense_cancel else Res.string.expense_select))
+                    }
+                }
+                if(state.selectionMode) Text(stringResource(Res.string.expense_batch_limit,com.woorisseum.core.domain.transaction.model.MAX_EXPENSE_BATCH_SIZE),Modifier.padding(horizontal=24.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                if(state.selectionMode && state.dayGroups.flatMap { it.expenses }.map { it.scope }.distinct().size>1)
+                    Text(stringResource(Res.string.expense_batch_scope),Modifier.padding(horizontal=24.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                state.batchSavedCount?.let { Text(stringResource(Res.string.expense_batch_saved,it),Modifier.padding(horizontal=24.dp),style=MaterialTheme.typography.labelMedium) }
+            }
             if (state.isSearchOpen) item(key = "search", contentType = "search") {
                 ExpenseSearchField(state.searchQuery,
                     onQueryChange = { onIntent(ExpenseListUiIntent.SearchQueryChanged(it)) },
                     onClear = { onIntent(ExpenseListUiIntent.ClearSearch) },
                     requestFocus = requestSearchFocus, onFocusRequested = { requestSearchFocus = false })
             }
-            if (!state.isSearchOpen) item(key = "capture") {
+            if (!state.isSearchOpen && !state.selectionMode) item(key = "capture") {
                 WoorisseumTextButton(onClick = { onIntent(ExpenseListUiIntent.ImportCapture) },
                     modifier = Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal)) {
                     Text(stringResource(Res.string.capture_entry))
@@ -207,7 +234,15 @@ fun ExpenseListScreen(
                 }
                 items(group.expenses, key = { "expense:${it.id}" }, contentType = { "expense-row" }) { expense ->
                     Column(Modifier.padding(horizontal = WoorisseumSpacing.screenHorizontal)) {
-                        SwipeToRevealDeleteRow(itemId = expense.id, revealed = revealedExpenseId == expense.id,
+                        if(state.selectionMode) {
+                            val selectedScope=state.dayGroups.flatMap { it.expenses }.firstOrNull { it.id in state.selectedExpenseIds }?.scope
+                            val checked=expense.id in state.selectedExpenseIds
+                            val selectable=state.batchEditor==null && (checked || state.selectedExpenseIds.size<com.woorisseum.core.domain.transaction.model.MAX_EXPENSE_BATCH_SIZE && (selectedScope==null || selectedScope==expense.scope))
+                            Row(Modifier.fillMaxWidth().toggleable(value=checked,enabled=selectable,role=Role.Checkbox) {onIntent(ExpenseListUiIntent.ToggleExpenseSelection(expense.id))},verticalAlignment=Alignment.CenterVertically) {
+                                androidx.compose.material3.Checkbox(checked=checked,onCheckedChange=null,enabled=selectable)
+                                Box(Modifier.weight(1f)) {ExpenseRow(expense,enabled=false,onTags={}) {}}
+                            }
+                        } else SwipeToRevealDeleteRow(itemId = expense.id, revealed = revealedExpenseId == expense.id,
                             onReveal = { id ->
                                 if (id != null) { focusManager.clearFocus(); keyboard?.hide() }
                                 revealedExpenseId = id
