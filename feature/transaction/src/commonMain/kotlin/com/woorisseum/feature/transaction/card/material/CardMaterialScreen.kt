@@ -43,7 +43,7 @@ internal fun CardMaterialScreen(state: CardMaterialUiState, onIntent: (CardMater
             WoorisseumPrimaryButton(modifier = Modifier.fillMaxWidth(),
                 enabled = enabled && state.hasChanges && state.error != MaterialError.Conflict,
                 onClick = { onIntent(CardMaterialIntent.Save) }) {
-                Text(stringResource(if (state.isSaving) Res.string.expense_saving else Res.string.card_material_save))
+                Text(stringResource(if (state.isSaving) Res.string.expense_saving else if (state.terms != null) Res.string.card_terms_save else Res.string.card_material_save))
             }
         } },
     ) { padding ->
@@ -52,8 +52,6 @@ internal fun CardMaterialScreen(state: CardMaterialUiState, onIntent: (CardMater
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
             if (state.isLoading) CircularProgressIndicator()
             if (state.cardName.isNotEmpty()) Text(state.cardName, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(Res.string.card_material_description), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(Res.string.card_material_link_title), style = MaterialTheme.typography.titleSmall)
                 WoorisseumTextField(value = state.link, enabled = enabled,
@@ -62,8 +60,6 @@ internal fun CardMaterialScreen(state: CardMaterialUiState, onIntent: (CardMater
                     placeholder = { Text(stringResource(Res.string.card_material_link_hint)) },
                     isError = state.error == MaterialError.Link,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done))
-                Text(stringResource(Res.string.card_material_link_help), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -99,9 +95,11 @@ internal fun CardMaterialScreen(state: CardMaterialUiState, onIntent: (CardMater
                         }
                     }
                 }
-                Text(stringResource(Res.string.card_material_limits), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (state.terms == null) WoorisseumTextButton(enabled = enabled, onClick = { onIntent(CardMaterialIntent.AddCondition) }) {
+                Text(stringResource(Res.string.card_terms_add))
+            }
+            CardTermsReview(state, onIntent)
             Text(stringResource(Res.string.card_material_local_notice), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
 
@@ -114,11 +112,15 @@ internal fun CardMaterialScreen(state: CardMaterialUiState, onIntent: (CardMater
                 MaterialConfirmation.Reload -> Res.string.card_material_reload_title
                 MaterialConfirmation.Clear -> Res.string.card_material_clear_title
             })) },
-            text = { Text(stringResource(if (confirmation == MaterialConfirmation.Clear) Res.string.card_material_clear_description
-                else Res.string.card_material_discard_description)) },
+            text = { Text(stringResource(when (confirmation) {
+                MaterialConfirmation.Clear -> Res.string.card_material_clear_description
+                else -> Res.string.card_material_discard_description
+            })) },
             confirmButton = { WoorisseumTextButton(onClick = { onIntent(CardMaterialIntent.Confirm) }) {
-                Text(stringResource(if (confirmation == MaterialConfirmation.Clear) Res.string.card_material_clear_action
-                    else Res.string.card_material_discard_action))
+                Text(stringResource(when (confirmation) {
+                    MaterialConfirmation.Clear -> Res.string.card_material_clear_action
+                    else -> Res.string.card_material_discard_action
+                }))
             } },
             dismissButton = { WoorisseumTextButton(onClick = { onIntent(CardMaterialIntent.CancelConfirmation) }) {
                 Text(stringResource(Res.string.expense_cancel))
@@ -169,6 +171,7 @@ private fun MaterialFeedback(state: CardMaterialUiState, onIntent: (CardMaterial
                     MaterialError.Count -> Res.string.card_material_count_limit
                     MaterialError.Size -> Res.string.card_material_size_limit
                     MaterialError.Preview -> Res.string.card_material_photo_failed
+                    MaterialError.Review -> Res.string.card_terms_review_required
                 }), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (error == MaterialError.Load || error == MaterialError.Conflict) WoorisseumTextButton(
                     enabled = !state.busy, onClick = { onIntent(CardMaterialIntent.Retry) }) { Text(stringResource(Res.string.card_retry)) }

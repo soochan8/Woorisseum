@@ -10,12 +10,13 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlin.uuid.Uuid
 
-internal enum class MaterialError { Load, Save, Conflict, NotFound, Link, Import, Count, Size, Preview }
+internal enum class MaterialError { Load, Save, Conflict, NotFound, Link, Import, Count, Size, Preview, Review }
 internal enum class MaterialConfirmation { Exit, Reload, Clear }
 internal data class CardMaterialUiState(
     val cardId: String, val cardName: String = "", val link: String = "",
     val photos: List<CardMaterialPhoto> = emptyList(),
     val thumbnails: Map<String, ImageBitmap> = emptyMap(), val unreadable: Set<String> = emptySet(),
+    val terms: CardTerms? = null,
     val isLoading: Boolean = true, val isImporting: Boolean = false, val isSaving: Boolean = false,
     val hasChanges: Boolean = false, val saved: Boolean = false, val finished: Boolean = false,
     val error: MaterialError? = null, val confirmation: MaterialConfirmation? = null,
@@ -28,6 +29,10 @@ internal sealed interface CardMaterialIntent {
     data class RemovePhoto(val id: String) : CardMaterialIntent
     data class ShowPhoto(val id: String) : CardMaterialIntent
     data object DismissPhoto : CardMaterialIntent
+    data object AddCondition : CardMaterialIntent
+    data class EditCondition(val id: String, val title: String? = null, val details: String? = null, val kind: CardConditionKind? = null) : CardMaterialIntent
+    data class ReviewCondition(val id: String, val reviewed: Boolean) : CardMaterialIntent
+    data class RemoveCondition(val id: String) : CardMaterialIntent
     data object Save : CardMaterialIntent
     data object Retry : CardMaterialIntent
     data object Back : CardMaterialIntent
@@ -35,7 +40,7 @@ internal sealed interface CardMaterialIntent {
     data object CancelConfirmation : CardMaterialIntent
 }
 
-/** 입력 초안·가져오기·저장·이탈 확인을 소유한다. 분석/업로드는 수행하지 않는다. */
+/** 자료·조건 입력·검토·저장 전이를 소유한다. 검토하지 않은 조건은 확정 저장하지 않는다. */
 internal class CardMaterialViewModel(private val cardId: String, private val cards: CardRepository,
     private val repository: CardMaterialRepository) : ViewModel() {
     private val sessionId = Uuid.random().toString()
@@ -50,7 +55,7 @@ internal class CardMaterialViewModel(private val cardId: String, private val car
     init { load() }
 
     private fun present(state: CardMaterialUiState) = state.copy(hasChanges = loaded &&
-        (state.link.trim() != original.link || state.photos != original.photos))
+        (state.link.trim() != original.link || state.photos != original.photos || state.terms != original.terms))
     private fun load() {
         loadJob?.cancel()
         _state.update { it.copy(isLoading = true, error = null, confirmation = null, saved = false) }
@@ -66,7 +71,7 @@ internal class CardMaterialViewModel(private val cardId: String, private val car
                 is AppResult.Failure -> _state.update { it.copy(isLoading = false, error = result.error.toMaterialError(MaterialError.Load)) }
                 is AppResult.Success -> {
                     original = result.data; loaded = true
-                    _state.value = CardMaterialUiState(cardId, card.alias, original.link, original.photos, isLoading = false)
+                    _state.value = CardMaterialUiState(cardId, card.alias, original.link, original.photos, terms = original.terms, isLoading = false)
                     original.photos.forEach { photo ->
                         val bitmap = readBitmap(photo.id, 384)
                         _state.update { state -> if (state.photos.none { it.id == photo.id }) state
@@ -118,14 +123,34 @@ internal class CardMaterialViewModel(private val cardId: String, private val car
             CardMaterialIntent.DismissPhoto -> {
                 zoomJob?.cancel(); _state.update { it.copy(zoomId = null, zoom = null, zoomFailed = false) }
             }
+            CardMaterialIntent.AddCondition -> if (!state.busy && loaded) _state.update {
+                val terms = it.terms ?: CardTerms(emptyList(), emptyList())
+                if (terms.conditions.size >= 60) it else present(it.copy(saved = false, error = null, terms = terms.copy(conditions = terms.conditions +
+                    CardCondition(Uuid.random().toString(), CardConditionKind.BENEFIT, "", "", originalTitle = "", originalDetails = ""))))
+            }
+            is CardMaterialIntent.EditCondition -> changeCondition(intent.id) { it.copy(title = intent.title?.take(100) ?: it.title,
+                details = intent.details?.take(2000) ?: it.details, kind = intent.kind ?: it.kind, reviewed = false) }
+            is CardMaterialIntent.ReviewCondition -> changeCondition(intent.id) {
+                it.copy(reviewed = intent.reviewed && it.title.isNotBlank() && it.details.isNotBlank())
+            }
+            is CardMaterialIntent.RemoveCondition -> if (!state.busy) _state.update {
+                present(it.copy(terms = it.terms?.let { terms -> terms.copy(conditions = terms.conditions.filterNot { condition -> condition.id == intent.id }) }, saved = false, error = null))
+            }
             CardMaterialIntent.Save -> {
                 if (state.busy || !state.hasChanges || state.error == MaterialError.Conflict) return
                 if (!isValidCardMaterialLink(state.link.trim())) { _state.update { it.copy(error = MaterialError.Link) }; return }
+                if (state.terms?.isValidForSave() == false) { _state.update { it.copy(error = MaterialError.Review) }; return }
                 if (state.link.isBlank() && state.photos.isEmpty() && (original.link.isNotBlank() || original.photos.isNotEmpty())) {
                     _state.update { it.copy(confirmation = MaterialConfirmation.Clear) }
                 } else save()
             }
         }
+    }
+    private fun changeCondition(id: String, update: (CardCondition) -> CardCondition) {
+        if (_state.value.busy || !loaded) return
+        _state.update { state -> present(state.copy(saved = false, error = null, terms = state.terms?.let { terms ->
+            terms.copy(conditions = terms.conditions.map { if (it.id == id) update(it) else it })
+        })) }
     }
     private fun import(sources: List<CardPhotoSource>) {
         _state.update { it.copy(isImporting = true, saved = false, error = null) }
@@ -160,7 +185,7 @@ internal class CardMaterialViewModel(private val cardId: String, private val car
         val state = _state.value
         _state.update { it.copy(isSaving = true, confirmation = null, error = null) }
         viewModelScope.launch {
-            when (val result = repository.save(original.copy(link = state.link.trim(), photos = state.photos), sessionId)) {
+            when (val result = repository.save(original.copy(link = state.link.trim(), photos = state.photos, terms = state.terms), sessionId)) {
                 is AppResult.Failure -> _state.update { it.copy(isSaving = false, error = result.error.toMaterialError(MaterialError.Save)) }
                 is AppResult.Success -> {
                     original = result.data

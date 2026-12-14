@@ -23,7 +23,7 @@ internal actual fun rememberCardPhotoPicker(onPicked: (List<CardPhotoSource>) ->
     val context = LocalContext.current.applicationContext
     val picked by rememberUpdatedState(onPicked)
     val failure by rememberUpdatedState(onFailure)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(CardMaterialLimits.PHOTO_COUNT)) { uris ->
+    val onUris: (List<android.net.Uri>) -> Unit = { uris ->
         picked(uris.distinct().map { uri -> object : CardPhotoSource {
             override suspend fun read(): CardPhotoInput = withContext(Dispatchers.IO) {
                 try {
@@ -53,9 +53,14 @@ internal actual fun rememberCardPhotoPicker(onPicked: (List<CardPhotoSource>) ->
             }
         } })
     }
-    return remember(launcher) { { remaining ->
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(CardMaterialLimits.PHOTO_COUNT)) { onUris(it) }
+    val singleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { onUris(listOfNotNull(it)) }
+    return remember(launcher, singleLauncher) { { remaining ->
         if (remaining <= 0) failure()
-        else try { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        else try {
+            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            if (remaining == 1) singleLauncher.launch(request) else launcher.launch(request)
+        }
         catch (_: android.content.ActivityNotFoundException) { failure() }
     } }
 }
