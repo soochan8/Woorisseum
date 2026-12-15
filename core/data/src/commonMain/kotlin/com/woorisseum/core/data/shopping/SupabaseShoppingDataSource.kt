@@ -15,7 +15,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 
 internal enum class ShoppingOperation(val rpc: String) {
-    RENAME_TRIP("rename_shared_shopping_trip_v1"), FINISH("finish_shared_shopping_v1"), INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
+    SAVE_RECEIPT("save_shared_shopping_receipt_v1"), RENAME_TRIP("rename_shared_shopping_trip_v1"), FINISH("finish_shared_shopping_v1"), INITIALIZE("initialize_shared_shopping_v1"), ADD_ITEM("add_shared_shopping_item_v1"),
     UPDATE_ITEM("update_shared_shopping_item_v1"), SET_PURCHASED("set_shared_shopping_purchased_v1"),
     DELETE_ITEM("delete_shared_shopping_item_v1"), ADD_CATEGORY("add_shared_shopping_category_v1"),
     RENAME_CATEGORY("rename_shared_shopping_category_v1"), DELETE_CATEGORY("delete_shared_shopping_category_v1"),

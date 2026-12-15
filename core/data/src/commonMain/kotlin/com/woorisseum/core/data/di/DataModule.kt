@@ -36,6 +36,9 @@ val dataModule = module {
             if (get<SupabaseConfig>().isConfigured) get<io.github.jan.supabase.SupabaseClient>() else null, get(), get())
     }
     single { SupabaseShoppingDataSource(get(), get()) }
+    single<com.woorisseum.core.domain.shopping.receipt.ShoppingReceiptRecognizer> {
+        com.woorisseum.core.data.shopping.receipt.LocalShoppingReceiptRecognizer()
+    }
     single<ShoppingRepository> { DefaultShoppingRepository(LocalShoppingRepository(get(), get()), get(),
         if (get<SupabaseConfig>().isConfigured) get<SupabaseShoppingDataSource>() else null) }
     single<FixedExpenseRepository> { LocalFixedExpenseRepository(get()) }

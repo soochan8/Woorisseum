@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
+import com.woorisseum.core.domain.shopping.receipt.*
+import com.woorisseum.core.data.shopping.receipt.*
 import kotlin.uuid.Uuid
 
 /** 저장 범위 선택과 쓰기 수명을 담당한다. 로컬 기록을 서버 목록으로 자동 이관하지 않는다. */
@@ -165,6 +167,15 @@ internal class DefaultShoppingRepository(
         }
         remote?.trip(scope as ShoppingScope.Shared,tripId) ?: scopeChanged()
     }
+    override suspend fun saveReceipt(scope: ShoppingScope, input: SaveShoppingReceipt): AppResult<Unit> {
+        if (!input.receipt.isValid() || !input.requestId.isShoppingUuid() || input.expectedRevision < 0 || input.expectedRevision == Long.MAX_VALUE)
+            return AppResult.Failure(AppError.InvalidInput)
+        return operate(scope, { local.saveReceipt(scope, input) }, ShoppingOperation.SAVE_RECEIPT, requestId = input.requestId) {
+            put("p_trip_id", input.tripId); put("p_create_trip", input.createTrip)
+            put("p_expected_revision", input.expectedRevision)
+            put("p_receipt", receiptJson.encodeToJsonElement(input.receipt.toDto()))
+        }
+    }
     override suspend fun renameTrip(scope: ShoppingScope, tripId: String, title: String?, expectedRevision: Long) = operate(scope,
         {local.renameTrip(scope,tripId,title,expectedRevision)},ShoppingOperation.RENAME_TRIP) {
         put("p_trip_id",tripId);put("p_title",ShoppingText.optional(title)?.let(::JsonPrimitive) ?: JsonNull)
@@ -205,11 +216,11 @@ internal class DefaultShoppingRepository(
         put("p_category_id", category.id); put("p_before_category_id", before?.id?.let(::JsonPrimitive) ?: JsonNull)
     }
 
-    private suspend fun operate(scope: ShoppingScope, localWrite: suspend () -> AppResult<Unit>, operation: ShoppingOperation,
+    private suspend fun operate(scope: ShoppingScope, localWrite: suspend () -> AppResult<Unit>, operation: ShoppingOperation, requestId: String? = null,
         input: JsonObjectBuilder.() -> Unit): AppResult<Unit> = mutex.withLock {
-        val args=if(operation==ShoppingOperation.RENAME_TRIP) buildJsonObject(input) else null
+        val args=if(operation in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT)) buildJsonObject(input) else null
         val retry=pending
-        if(retry!=null && (operation!=ShoppingOperation.RENAME_TRIP || retry.operation!=operation || retry.scope!=scope || retry.arguments!=args))
+        if(retry!=null && (operation !in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT) || retry.operation!=operation || retry.scope!=scope || retry.arguments!=args || requestId != null && retry.requestId != requestId))
             return@withLock pendingWrite()
         if (scope != selected.value) return@withLock scopeChanged()
         if (scope == ShoppingScope.Personal) return@withLock localWrite()
@@ -218,7 +229,7 @@ internal class DefaultShoppingRepository(
             is AppResult.Failure -> return@withLock current
             is AppResult.Success -> if (current.data != scope) return@withLock scopeChanged()
         }
-        val result = send(retry ?: command(scope, operation, args ?: buildJsonObject(input)))
+        val result = send(retry ?: command(scope, operation, args ?: buildJsonObject(input), requestId))
         if (result is AppResult.Failure && result.error == AppError.Shopping(ShoppingFailure.PendingWrite)) return@withLock result
         // 성공 영수증이 과거 행을 담더라도 항상 현재 스냅샷을 다시 조회한다.
         when (val refreshed = remote!!.load(scope)) {
@@ -245,8 +256,8 @@ internal class DefaultShoppingRepository(
                 else { pending = null; result }
         }
     }
-    private fun command(scope: ShoppingScope.Shared, operation: ShoppingOperation, args: JsonObject) =
-        ShoppingCommand(scope, Uuid.random().toString(), operation, args)
+    private fun command(scope: ShoppingScope.Shared, operation: ShoppingOperation, args: JsonObject, requestId: String? = null) =
+        ShoppingCommand(scope, requestId ?: Uuid.random().toString(), operation, args)
     private fun scopeChanged() = AppResult.Failure(AppError.Shopping(ShoppingFailure.ScopeChanged))
     private fun pendingWrite() = AppResult.Failure(AppError.Shopping(ShoppingFailure.PendingWrite))
 }

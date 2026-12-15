@@ -2,6 +2,7 @@ package com.woorisseum.core.data.shopping
 
 import com.woorisseum.core.domain.shopping.*
 import kotlin.time.Instant
+import com.woorisseum.core.data.shopping.receipt.toDomain
 
 internal class InvalidShoppingResponse : Exception("Invalid shopping response")
 internal fun checkShoppingResponse(valid: Boolean) { if (!valid) throw InvalidShoppingResponse() }
@@ -58,7 +59,8 @@ internal fun ShoppingHistoryDto.toDomain(scope: ShoppingScope.Shared, before: Sh
             ShoppingItem(item.id, item.name, item.quantity, item.memo, true, item.categoryId?.let(::ShoppingCategory))
         }
         checkShoppingResponse(ShoppingText.valid(trip.title) && ShoppingText.optional(trip.title)==trip.title && trip.revision>=0)
-        ShoppingTrip(trip.id, time, items, categories,trip.title,trip.revision)
+        checkShoppingResponse(if (trip.receipt == null) trip.receiptRevision == 0L else trip.receiptRevision > 0)
+        ShoppingTrip(trip.id, time, items, categories, trip.title, trip.revision, trip.receipt?.toDomain(), trip.receiptRevision)
     }
     fun earlier(a: ShoppingHistoryCursor, b: ShoppingHistoryCursor) = a.completedAt < b.completedAt || (a.completedAt == b.completedAt && a.id < b.id)
     val cursors = trips.map { ShoppingHistoryCursor(it.completedAt, it.id) }

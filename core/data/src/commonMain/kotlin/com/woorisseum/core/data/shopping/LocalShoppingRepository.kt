@@ -1,6 +1,10 @@
 package com.woorisseum.core.data.shopping
 
 import com.woorisseum.core.data.security.*
+import com.woorisseum.core.data.shopping.receipt.*
+import com.woorisseum.core.domain.shopping.receipt.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.SerializationException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import androidx.sqlite.SQLiteException
@@ -72,12 +76,15 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase,
     private suspend fun readTrip(row: ShoppingTripEntity): ShoppingTrip {
         val entries = history.items(row.id)
         val metadata = history.title(row.id)
+        val receiptRow = history.receipt(row.id)
+        val receipt = receiptRow?.let { receiptJson.decodeFromString<ShoppingReceiptDto>(
+            requireNotNull(cipher.open(it.payloadCipher, "shopping-receipt:${row.id}"))).toDomain() }
         return ShoppingTrip(
             row.id, Instant.fromEpochMilliseconds(row.completedAt),
             entries.map { item -> ShoppingItem(item.itemId, item.name, item.quantity, item.memo, true,
                 item.categoryId?.let(::ShoppingCategory)) },
             entries.mapNotNull { item -> item.categoryId?.let { ShoppingCategory(it) to requireNotNull(item.categoryName) } }.toMap(),
-            cipher.open(metadata?.titleCipher, "shopping-trip:${row.id}:title"), metadata?.revision ?: 0,
+            cipher.open(metadata?.titleCipher, "shopping-trip:${row.id}:title"), metadata?.revision ?: 0, receipt, receiptRow?.revision ?: 0,
         )
     }
 
@@ -98,6 +105,25 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase,
             val encoded = cipher.seal(value, "shopping-trip:$tripId:title")
             if (old == null) history.insertTitle(ShoppingTripTitleEntity(tripId, encoded, 1))
             else if (history.rename(tripId, encoded, expectedRevision) != 1) return@withWriteTransaction conflict()
+            success()
+        }
+    }
+
+    override suspend fun saveReceipt(scope: ShoppingScope, input: SaveShoppingReceipt): AppResult<Unit> = storage<Unit> {
+        if (scope != ShoppingScope.Personal || input.tripId.isBlank() || input.createTrip && input.expectedRevision != 0L || !input.receipt.isValid() || !validRevision(input.expectedRevision)) return@storage invalid()
+        database.withWriteTransaction {
+            val old = history.receipt(input.tripId)
+            val exists = history.trip(input.tripId) != null
+            if (input.createTrip && exists || !input.createTrip && !exists) return@withWriteTransaction conflict()
+            if ((old?.revision ?: 0) != input.expectedRevision || history.titleChanges() == Long.MAX_VALUE) return@withWriteTransaction conflict()
+            if (input.createTrip) {
+                history.insertTrip(ShoppingTripEntity(input.tripId, Clock.System.now().toEpochMilliseconds()))
+                history.insertItems(input.receipt.items.mapIndexed { index, item -> ShoppingTripItemEntity(input.tripId, item.id, index.toLong(),
+                    item.name, item.quantity, item.memo, item.categoryId, item.categoryName) })
+            }
+            val payload = requireNotNull(cipher.seal(receiptJson.encodeToString(input.receipt.toDto()), "shopping-receipt:${input.tripId}"))
+            if (old == null) history.insertReceipt(ShoppingTripReceiptEntity(input.tripId, payload, 1))
+            else if (history.updateReceipt(input.tripId, payload, input.expectedRevision) != 1) return@withWriteTransaction conflict()
             success()
         }
     }
@@ -200,5 +226,7 @@ private fun invalid() = AppResult.Failure(AppError.InvalidInput)
 private fun conflict() = AppResult.Failure(AppError.Conflict)
 private fun missing() = AppResult.Failure(AppError.NotFound)
 private suspend fun <T> storage(block: suspend () -> AppResult<T>): AppResult<T> = try { block() }
+catch (_: SerializationException) { AppResult.Failure(AppError.Storage) }
+catch (_: InvalidShoppingResponse) { AppResult.Failure(AppError.Storage) }
 catch (_: LocalCryptoException) { AppResult.Failure(AppError.Storage) }
 catch (_: SQLiteException) { AppResult.Failure(AppError.Storage) }

@@ -19,3 +19,8 @@ internal data class ShoppingTripItemEntity(val tripId: String, val itemId: Strin
 @Entity(tableName = "shopping_trip_titles", foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class,
     parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
 internal data class ShoppingTripTitleEntity(@PrimaryKey val tripId: String, val titleCipher: String?, val revision: Long)
+
+/** 영수증 보완본은 구매 당시 스냅샷과 분리하고 전체 payload를 암호화한다. */
+@Entity(tableName = "shopping_trip_receipts", foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class,
+    parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
+internal data class ShoppingTripReceiptEntity(@PrimaryKey val tripId: String, val payloadCipher: String, val revision: Long)

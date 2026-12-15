@@ -44,7 +44,9 @@ import kotlinx.serialization.json.JsonObject
     val trips: List<ShoppingTripDto>,
 )
 @Serializable internal data class ShoppingTripDto(val id: String,
-    @SerialName("completed_at") val completedAt: String, val items: List<ShoppingTripItemDto>, val title: String? = null, val revision: Long = 0)
+    @SerialName("completed_at") val completedAt: String, val items: List<ShoppingTripItemDto>, val title: String? = null, val revision: Long = 0,
+    val receipt: com.woorisseum.core.data.shopping.receipt.ShoppingReceiptDto? = null,
+    @SerialName("receipt_revision") val receiptRevision: Long = 0)
 @Serializable internal data class ShoppingTripItemDto(
     @SerialName("household_id") val householdId: String,
     @SerialName("trip_id") val tripId: String, val id: String, val position: Long,

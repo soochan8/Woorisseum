@@ -20,6 +20,8 @@ data class ShoppingItemInput(val name: String, val quantity: String? = null, val
     val category: ShoppingCategory? = null)
 
 interface ShoppingRepository {
+    /** 확정한 영수증 스냅샷만 원자적으로 저장한다. 기존 기록의 보완은 영수증 버전을 비교한다. */
+    suspend fun saveReceipt(scope: ShoppingScope, input: com.woorisseum.core.domain.shopping.receipt.SaveShoppingReceipt): AppResult<Unit>
     /** 최초 한 번만 기본 분류를 저장한다. 모두 삭제한 뒤에도 다시 생성하지 않는다. */
     suspend fun initializeCategories(defaults: List<ShoppingCategoryDefinition>): AppResult<Unit>
     /** 개인 DB 조회 실패는 종료한다. 공유 목록은 활성 수집 동안 실시간 구독·읽기 재시도를 유지한다. */
