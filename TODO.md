@@ -90,8 +90,11 @@
 - [x] 동시 수정·중복 요청 보호
 - [x] 장보기 마치기·완료 기록 저장·페이지 조회
 - [x] 완료 당시 물품 정보·카테고리명 보존
+- [x] 영수증 촬영·사진 선택 후 기기 내 OCR과 물품 확인·수정·누락 항목 추가
+- [x] 영수증으로 새 기록 등록·기존 기록 보완, 항목별 금액·물품 합계·결제금액 표시
+- [x] 영수증 로컬 암호화 저장·공동 저장 RPC·버전 충돌·중복 요청 보호
 
-관련 문서: [공동 목록 API](docs/shared-shopping-api-contract.md), [접속·편집 표시](docs/shared-shopping-presence.md), [장보기 마치기·완료 기록](docs/shared-shopping-completion.md)
+관련 문서: [공동 목록 API](docs/shared-shopping-api-contract.md), [접속·편집 표시](docs/shared-shopping-presence.md), [장보기 마치기·완료 기록](docs/shared-shopping-completion.md), [영수증 등록](docs/shopping-receipts.md)
 
 ## ⬜ 남은 작업
 
@@ -119,8 +122,7 @@
 
 ### 장보기·공통 동기화
 
-- [ ] 완료 기록 상세에 물품별 금액·총 금액 표시 (입력·저장 정책은 추후 결정)
-
+- [ ] 실제 매장 영수증 표본으로 Android·iPhone 인식 품질·촬영 흐름 추가 점검
 - [ ] 공동 목록의 오프라인 캐시·영속 재시도 큐
 - [ ] 기존 개인 기록을 공동 공간으로 가져오는 정책
 - [ ] 실제 Android↔iPhone 사용 시나리오 추가 점검
