@@ -20,7 +20,7 @@ private val domainModule = module {
 }
 
 /** 앱에서 사용하는 기능·데이터 DI 정의를 모으는 조립 지점이다. */
-private val commonModules = listOf(domainModule, transactionModule, budgetModule, shoppingModule, householdModule)
+private val commonModules = listOf(com.woorisseum.network.appNetworkModule, domainModule, transactionModule, budgetModule, shoppingModule, householdModule)
 
 internal fun startAppKoin(platformModules: List<Module>) = startKoin {
     modules(commonModules + platformModules + listOf(dataModule,

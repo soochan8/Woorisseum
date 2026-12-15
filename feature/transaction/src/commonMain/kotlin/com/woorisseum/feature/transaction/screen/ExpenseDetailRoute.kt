@@ -22,6 +22,7 @@ fun ExpenseDetailRoute(
     viewModel: ExpenseDetailViewModel = koinViewModel(parameters = { parametersOf(expenseId) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) { viewModel.onIntent(ExpenseDetailUiIntent.Refresh) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnEdit by rememberUpdatedState(onEdit)
     LaunchedEffect(viewModel, lifecycleOwner) {

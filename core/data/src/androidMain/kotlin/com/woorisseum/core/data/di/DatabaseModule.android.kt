@@ -12,6 +12,7 @@ fun databaseModule(context: Context) = module {
     single { com.woorisseum.core.data.security.LocalSecretBox() }
     single { com.woorisseum.core.data.security.LocalFieldCipher(get()) }
     val appContext = context.applicationContext
+    single<com.woorisseum.core.data.network.NetworkLinkSource> { com.woorisseum.core.data.network.AndroidNetworkLinkSource(appContext) }
     single { com.woorisseum.core.data.transaction.card.material.CardMaterialFileStore(appContext.filesDir.absolutePath, get()) }
     single {
         buildDatabase(Room.databaseBuilder<WoorisseumDatabase>(

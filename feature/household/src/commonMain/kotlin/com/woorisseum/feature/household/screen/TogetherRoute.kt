@@ -24,6 +24,9 @@ fun TogetherRoute(
     viewModel: TogetherViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) {
+        if (!viewModel.state.value.isSaving) viewModel.onIntent(TogetherUiIntent.Refresh)
+    }
     LaunchedEffect(incomingId, state.isLoading, state.isSaving, state.snapshot) {
         if (incomingId != null && incomingCode != null && state.snapshot != null && !state.isLoading && !state.isSaving) {
             viewModel.onIntent(TogetherUiIntent.OpenInvitation(incomingCode))

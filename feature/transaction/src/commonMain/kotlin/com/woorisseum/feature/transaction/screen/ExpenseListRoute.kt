@@ -32,6 +32,7 @@ fun ExpenseListRoute(
     viewModel: ExpenseListViewModel = koinViewModel(parameters = { parametersOf(initialMonth) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) { viewModel.onIntent(com.woorisseum.feature.transaction.model.ExpenseListUiIntent.RetryExpenses); viewModel.onIntent(com.woorisseum.feature.transaction.model.ExpenseListUiIntent.RetryCards) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnOpenExpense by rememberUpdatedState(onOpenExpense)
     val currentOnImportCapture by rememberUpdatedState(onImportCapture)

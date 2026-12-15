@@ -17,6 +17,9 @@ fun CardListRoute(
     viewModel: CardListViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) {
+        viewModel.onIntent(CardListUiIntent.Retry)
+    }
     val owner = LocalLifecycleOwner.current
     val currentOpen by rememberUpdatedState(onOpenEditor)
     LaunchedEffect(viewModel, owner) {
@@ -39,6 +42,11 @@ fun CardEditorRoute(
     viewModel: CardEditorViewModel = koinViewModel(parameters = { parametersOf(cardId) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) {
+        if (viewModel.uiState.value.loadFailed) viewModel.onIntent(CardEditorUiIntent.Retry)
+        else if (!viewModel.uiState.value.isSaving) viewModel.onIntent(CardEditorUiIntent.RetryOwners)
+    }
+
     val owner = LocalLifecycleOwner.current
     val currentBack by rememberUpdatedState(onBack)
     LaunchedEffect(viewModel, owner) {

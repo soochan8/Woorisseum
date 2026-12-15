@@ -20,4 +20,7 @@
 {code}
 
 초대는 발급 후 24시간 동안 유효해요.</string>
+    <string name="network_title">네트워크 연결을 확인해 주세요</string>
+    <string name="network_message">연결이 안정되면 원래 화면으로 돌아가요.</string>
+    <string name="network_check">다시 확인</string>
 </resources>

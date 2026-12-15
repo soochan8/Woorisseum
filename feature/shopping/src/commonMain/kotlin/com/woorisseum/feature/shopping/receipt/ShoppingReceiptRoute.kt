@@ -28,6 +28,11 @@ fun ShoppingReceiptRoute(tripId: String?, onBack: () -> Unit, onSaved: (String) 
     ObserveShoppingLifecycle(list, showPresence = false)
     val source by list.uiState.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) {
+        val current = viewModel.uiState.value
+        if (tripId != null && current.rows.isEmpty() && !current.pending && !current.saving && !current.analyzing)
+            viewModel.onIntent(ShoppingReceiptIntent.Retry)
+    }
     LaunchedEffect(source.scope, source.categoriesInitialized, source.isLoading, source.loadError) {
         viewModel.updateContext(source.scope, source.categoriesInitialized && !source.isLoading && source.loadError == null, source.loadError)
     }

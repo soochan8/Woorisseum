@@ -12,6 +12,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun FinanceSyncRoute(repository: FinanceWorkspaceRepository = koinInject()) {
     val model = viewModel { FinanceSyncViewModel(repository) }
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(model) { model.refresh() }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(model, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -29,5 +30,10 @@ internal class FinanceSyncViewModel(private val repository: FinanceWorkspaceRepo
         val previous = job
         job = viewModelScope.launch { previous?.join(); repository.synchronize() }
     }
-    fun stop() { job?.cancel() }
+    private var refreshJob: Job? = null
+    fun refresh() {
+        if (refreshJob?.isActive == true) return
+        refreshJob = viewModelScope.launch { repository.refresh() }
+    }
+    fun stop() { job?.cancel(); refreshJob?.cancel() }
 }

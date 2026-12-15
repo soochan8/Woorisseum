@@ -14,6 +14,7 @@ import com.woorisseum.core.domain.common.AppResult
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.logging.LogLevel
+import io.ktor.client.plugins.HttpResponseValidator
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import org.koin.dsl.module
@@ -25,11 +26,24 @@ class SupabaseConfig(val url: String, val publishableKey: String) {
             .getOrDefault(false) && publishableKey.startsWith("sb_publishable_")
 }
 
+@OptIn(io.github.jan.supabase.annotations.SupabaseInternal::class)
 fun remoteModule(config: SupabaseConfig) = module {
     single { config }
+    single<com.woorisseum.core.domain.network.AppNetworkRepository> {
+        com.woorisseum.core.data.network.DefaultAppNetworkRepository(get(), config)
+    }
     single {
+        val network = get<com.woorisseum.core.domain.network.AppNetworkRepository>()
         createSupabaseClient(config.url, config.publishableKey) {
             defaultLogLevel = LogLevel.NONE
+            httpConfig {
+                HttpResponseValidator {
+                    handleResponseExceptionWithRequest { cause, _ ->
+                        if (cause is kotlinx.io.IOException || cause is io.ktor.client.plugins.HttpRequestTimeoutException)
+                            network.reportTransportFailure()
+                    }
+                }
+            }
             install(Auth) {
                 sessionManager = SecureSessionManager(get())
                 autoLoadFromStorage = false

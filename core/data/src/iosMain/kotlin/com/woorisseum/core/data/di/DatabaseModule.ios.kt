@@ -14,6 +14,7 @@ import platform.Foundation.NSUserDomainMask
 /** 지워질 수 있는 캐시가 아닌 Application Support에 저장한다. */
 @OptIn(ExperimentalForeignApi::class)
 fun databaseModule() = module {
+    single<com.woorisseum.core.data.network.NetworkLinkSource> { com.woorisseum.core.data.network.IosNetworkLinkSource() }
     single { com.woorisseum.core.data.security.LocalSecretBox() }
     single { com.woorisseum.core.data.security.LocalFieldCipher(get()) }
     single {

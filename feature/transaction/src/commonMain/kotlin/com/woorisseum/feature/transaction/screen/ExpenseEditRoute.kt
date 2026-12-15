@@ -26,6 +26,7 @@ fun ExpenseEditRoute(
     viewModel: ExpenseEditViewModel = koinViewModel(parameters = { parametersOf(expenseId) }),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) { if (viewModel.uiState.value.form == null && !viewModel.uiState.value.isSaving) viewModel.onIntent(com.woorisseum.feature.transaction.model.ExpenseEditUiIntent.Reload) else { viewModel.onIntent(com.woorisseum.feature.transaction.model.ExpenseEditUiIntent.FormChanged(com.woorisseum.feature.transaction.model.ExpenseFormUiIntent.RetrySpenders)); viewModel.onIntent(com.woorisseum.feature.transaction.model.ExpenseEditUiIntent.FormChanged(com.woorisseum.feature.transaction.model.ExpenseFormUiIntent.RetryCards)) } }
     val currentOnSaved by rememberUpdatedState(onSaved)
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnBack by rememberUpdatedState(onBack)

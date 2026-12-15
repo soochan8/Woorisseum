@@ -19,6 +19,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ExpenseCaptureRoute(onBack: () -> Unit, onSaved: (LocalDate) -> Unit, onOpenCards: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel: ExpenseCaptureViewModel = koinViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    com.woorisseum.core.designsystem.lifecycle.NetworkRecoveryEffect(viewModel) { viewModel.onIntent(ExpenseCaptureIntent.RefreshCards) }
     val currentBack by rememberUpdatedState(onBack)
     val currentSaved by rememberUpdatedState(onSaved)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
