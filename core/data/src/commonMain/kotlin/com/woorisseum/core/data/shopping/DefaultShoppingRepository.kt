@@ -167,6 +167,12 @@ internal class DefaultShoppingRepository(
         }
         remote?.trip(scope as ShoppingScope.Shared,tripId) ?: scopeChanged()
     }
+    override suspend fun deleteTrip(scope: ShoppingScope, tripId: String, titleRevision: Long, receiptRevision: Long, requestId: String): AppResult<Unit> {
+        if (!requestId.isShoppingUuid() || titleRevision < 0 || receiptRevision < 0) return AppResult.Failure(AppError.InvalidInput)
+        return operate(scope, { local.deleteTrip(scope, tripId, titleRevision, receiptRevision, requestId) }, ShoppingOperation.DELETE_TRIP, requestId) {
+            put("p_trip_id", tripId); put("p_title_revision", titleRevision); put("p_receipt_revision", receiptRevision)
+        }
+    }
     override suspend fun saveReceipt(scope: ShoppingScope, input: SaveShoppingReceipt): AppResult<Unit> {
         if (!input.receipt.isValid() || !input.requestId.isShoppingUuid() || input.expectedRevision < 0 || input.expectedRevision == Long.MAX_VALUE)
             return AppResult.Failure(AppError.InvalidInput)
@@ -218,9 +224,9 @@ internal class DefaultShoppingRepository(
 
     private suspend fun operate(scope: ShoppingScope, localWrite: suspend () -> AppResult<Unit>, operation: ShoppingOperation, requestId: String? = null,
         input: JsonObjectBuilder.() -> Unit): AppResult<Unit> = mutex.withLock {
-        val args=if(operation in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT)) buildJsonObject(input) else null
+        val args=if(operation in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT, ShoppingOperation.DELETE_TRIP)) buildJsonObject(input) else null
         val retry=pending
-        if(retry!=null && (operation !in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT) || retry.operation!=operation || retry.scope!=scope || retry.arguments!=args || requestId != null && retry.requestId != requestId))
+        if(retry!=null && (operation !in setOf(ShoppingOperation.RENAME_TRIP, ShoppingOperation.SAVE_RECEIPT, ShoppingOperation.DELETE_TRIP) || retry.operation!=operation || retry.scope!=scope || retry.arguments!=args || requestId != null && retry.requestId != requestId))
             return@withLock pendingWrite()
         if (scope != selected.value) return@withLock scopeChanged()
         if (scope == ShoppingScope.Personal) return@withLock localWrite()

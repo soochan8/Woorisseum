@@ -24,3 +24,7 @@ internal data class ShoppingTripTitleEntity(@PrimaryKey val tripId: String, val 
 @Entity(tableName = "shopping_trip_receipts", foreignKeys = [ForeignKey(entity = ShoppingTripEntity::class,
     parentColumns = ["id"], childColumns = ["tripId"], onDelete = ForeignKey.RESTRICT)])
 internal data class ShoppingTripReceiptEntity(@PrimaryKey val tripId: String, val payloadCipher: String, val revision: Long)
+
+/** 삭제한 ID만 남겨 오래된 등록 요청이 기록을 되살리는 것을 방지한다. */
+@Entity(tableName = "shopping_trip_deletions")
+internal data class ShoppingTripDeletionEntity(@PrimaryKey val tripId: String, val deletedAt: Long)

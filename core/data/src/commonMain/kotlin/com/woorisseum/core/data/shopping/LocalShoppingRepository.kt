@@ -109,9 +109,26 @@ internal class LocalShoppingRepository(private val database: WoorisseumDatabase,
         }
     }
 
+    override suspend fun deleteTrip(scope: ShoppingScope, tripId: String, titleRevision: Long, receiptRevision: Long, requestId: String): AppResult<Unit> = storage<Unit> {
+        if (scope != ShoppingScope.Personal || tripId.isBlank() || titleRevision < 0 || receiptRevision < 0) return@storage invalid()
+        database.withWriteTransaction {
+            if (history.deleted(tripId) > 0) return@withWriteTransaction success()
+            if (history.trip(tripId) == null) return@withWriteTransaction missing()
+            if ((history.title(tripId)?.revision ?: 0) != titleRevision || (history.receipt(tripId)?.revision ?: 0) != receiptRevision)
+                return@withWriteTransaction conflict()
+            history.markDeleted(ShoppingTripDeletionEntity(tripId, Clock.System.now().toEpochMilliseconds()))
+            history.deleteReceipt(tripId)
+            history.deleteTitle(tripId)
+            history.deleteItems(tripId)
+            check(history.deleteTrip(tripId) == 1)
+            success()
+        }
+    }
+
     override suspend fun saveReceipt(scope: ShoppingScope, input: SaveShoppingReceipt): AppResult<Unit> = storage<Unit> {
         if (scope != ShoppingScope.Personal || input.tripId.isBlank() || input.createTrip && input.expectedRevision != 0L || !input.receipt.isValid() || !validRevision(input.expectedRevision)) return@storage invalid()
         database.withWriteTransaction {
+            if (history.deleted(input.tripId) > 0) return@withWriteTransaction missing()
             val old = history.receipt(input.tripId)
             val exists = history.trip(input.tripId) != null
             if (input.createTrip && exists || !input.createTrip && !exists) return@withWriteTransaction conflict()

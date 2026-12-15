@@ -6,6 +6,12 @@ import androidx.room3.Query
 
 @Dao
 internal interface ShoppingTripDao {
+    @Query("SELECT COUNT(*) FROM shopping_trip_deletions WHERE tripId=:id") suspend fun deleted(id: String): Int
+    @Insert suspend fun markDeleted(value: ShoppingTripDeletionEntity)
+    @Query("DELETE FROM shopping_trip_receipts WHERE tripId=:id") suspend fun deleteReceipt(id: String)
+    @Query("DELETE FROM shopping_trip_titles WHERE tripId=:id") suspend fun deleteTitle(id: String)
+    @Query("DELETE FROM shopping_trip_items WHERE tripId=:id") suspend fun deleteItems(id: String)
+    @Query("DELETE FROM shopping_trips WHERE id=:id") suspend fun deleteTrip(id: String): Int
     @Query("SELECT * FROM shopping_trip_receipts WHERE tripId=:id") suspend fun receipt(id: String): ShoppingTripReceiptEntity?
     @Insert suspend fun insertReceipt(value: ShoppingTripReceiptEntity)
     @Query("UPDATE shopping_trip_receipts SET payloadCipher=:payload,revision=revision+1 WHERE tripId=:id AND revision=:expectedRevision")

@@ -8,7 +8,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import com.woorisseum.core.designsystem.component.SwipeToRevealDeleteRow
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,17 +33,39 @@ fun ShoppingHistoryRoute(onBack: () -> Unit, viewModelStoreOwner: ViewModelStore
     ObserveShoppingLifecycle(viewModel, history = true)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ShoppingHistoryScreen(state.trips, onBack, onOpenTrip = onOpenTrip, onOpenReceipt = onOpenReceipt, isLoading = state.historyLoading || state.isLoading,
-        error = state.historyError ?: state.loadError, canLoadMore = state.historyNext != null, available = state.canFinish,
+        isSaving = state.isSaving, onDelete = { viewModel.onIntent(ShoppingListUiIntent.RequestDeleteHistory(it)) },
+        error = state.historyError ?: state.loadError ?: state.operationError?.takeIf { state.historyToDelete == null }, canLoadMore = state.historyNext != null, available = state.canFinish,
         onLoadMore = { viewModel.onIntent(ShoppingListUiIntent.LoadMoreHistory) },
-        onRetry = { viewModel.onIntent(ShoppingListUiIntent.RetryHistory) },
+        onRetry = { viewModel.onIntent(if (state.operationError == ShoppingStorageError.PENDING_WRITE) ShoppingListUiIntent.Retry else ShoppingListUiIntent.RetryHistory) },
         onRefresh = { viewModel.onIntent(ShoppingListUiIntent.RefreshHistory) })
+    state.historyToDelete?.let { target ->
+        AlertDialog(onDismissRequest = { viewModel.onIntent(ShoppingListUiIntent.CancelDeleteHistory) },
+            title = { Text(stringResource(Res.string.shopping_history_delete_title)) },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(shoppingTripTitle(target), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.shopping_history_delete_message))
+                state.operationError?.let { ShoppingOperationError(it) }
+            } },
+            confirmButton = {
+                if (state.operationError == ShoppingStorageError.PENDING_WRITE) WoorisseumTextButton(onClick = { viewModel.onIntent(ShoppingListUiIntent.Retry) }, enabled = !state.isLoading && !state.isSaving) {
+                    Text(stringResource(Res.string.shopping_resolve_write))
+                } else if (state.operationError == ShoppingStorageError.CONFLICT) WoorisseumTextButton(onClick = {
+                    viewModel.onIntent(ShoppingListUiIntent.CancelDeleteHistory); viewModel.onIntent(ShoppingListUiIntent.RefreshHistory)
+                }) { Text(stringResource(Res.string.shopping_refresh_history)) }
+                else WoorisseumTextButton(onClick = { viewModel.onIntent(ShoppingListUiIntent.ConfirmDeleteHistory) }, enabled = state.canWrite) {
+                    Text(stringResource(if (state.isSaving) Res.string.shopping_saving else Res.string.shopping_delete), color = MaterialTheme.colorScheme.error)
+                }
+            }, dismissButton = { WoorisseumTextButton(onClick = { viewModel.onIntent(ShoppingListUiIntent.CancelDeleteHistory) }, enabled = !state.isSaving) { Text(stringResource(Res.string.shopping_cancel)) } })
+    }
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifier: Modifier = Modifier,
     isLoading: Boolean = false, error: ShoppingStorageError? = null, canLoadMore: Boolean = false, available: Boolean = true,
-    onOpenReceipt: () -> Unit = {}, onOpenTrip: (String) -> Unit = {}, onLoadMore: () -> Unit = {}, onRetry: () -> Unit = {}, onRefresh: () -> Unit = {}) {
+    isSaving: Boolean = false, onDelete: (String) -> Unit = {}, onOpenReceipt: () -> Unit = {}, onOpenTrip: (String) -> Unit = {}, onLoadMore: () -> Unit = {}, onRetry: () -> Unit = {}, onRefresh: () -> Unit = {}) {
+    var revealed by remember { mutableStateOf<String?>(null) }
     Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = { WoorisseumTopAppBar(title = { Text(stringResource(Res.string.shopping_history_title), style = MaterialTheme.typography.headlineSmall) },
@@ -55,7 +78,9 @@ fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifie
             if (trips.isEmpty() && !isLoading && error == null && available) item(key = "empty") { Text(stringResource(Res.string.shopping_history_empty)) }
             trips.forEach { trip ->
                 item(key = "trip:${trip.id}") {
-                    val date = trip.completedAt.toLocalDateTime(TimeZone.currentSystemDefault())
+                    SwipeToRevealDeleteRow(trip.id, revealed == trip.id, { revealed = it },
+                        stringResource(Res.string.shopping_history_delete_accessibility, shoppingTripTitle(trip)),
+                        stringResource(Res.string.shopping_delete), onDelete = { revealed = null; onDelete(trip.id) }, enabled = available && !isLoading && !isSaving) {
                     Column(Modifier.fillMaxWidth().clickable { onOpenTrip(trip.id) }.padding(vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -79,6 +104,7 @@ fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifie
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HorizontalDivider(Modifier.padding(top = 8.dp))
+                    }
                     }
                 }
             }

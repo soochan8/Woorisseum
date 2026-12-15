@@ -29,6 +29,7 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
     private var defaults: List<ShoppingCategoryDefinition>? = null
     private var observation: Job? = null
     private var pendingCompletion: ((ShoppingListUiState) -> ShoppingListUiState)? = null
+    private var historyDeleteRequest: String? = null
     private var pendingMove: ShoppingListUiIntent.MoveCategory? = null
 
     private val visible = MutableStateFlow(false)
@@ -51,6 +52,30 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
 
     fun onIntent(intent: ShoppingListUiIntent) {
         when (intent) {
+            is ShoppingListUiIntent.RequestDeleteHistory -> {
+                val state = _uiState.value
+                if (state.canWrite) {
+                    val trip = state.trips.firstOrNull { it.id == intent.tripId } ?: return
+                    historyDeleteRequest = kotlin.uuid.Uuid.random().toString()
+                    _uiState.update { it.copy(historyToDelete = trip, operationError = null) }
+                }
+                return
+            }
+            ShoppingListUiIntent.CancelDeleteHistory -> {
+                if (!_uiState.value.isSaving) _uiState.update { it.copy(historyToDelete = null) }
+                return
+            }
+            ShoppingListUiIntent.ConfirmDeleteHistory -> {
+                val state = _uiState.value
+                val trip = state.historyToDelete ?: return
+                val request = historyDeleteRequest ?: return
+                if (state.operationError == ShoppingStorageError.CONFLICT) return
+                write({ repository.deleteTrip(state.scope, trip.id, trip.revision, trip.receiptRevision, request) }) {
+                    it.copy(historyToDelete = null, trips = it.trips.filterNot { row -> row.id == trip.id })
+                }
+                return
+            }
+
             is ShoppingListUiIntent.ScreenVisible -> {
                 visibleScreens.add(intent.lease)
                 if (intent.showPresence) presenceScreens.add(intent.lease)
@@ -355,7 +380,7 @@ class ShoppingListViewModel(private val repository: ShoppingRepository, private 
 /** 조회 갱신은 입력 초안을 보존하고 사라진 참조·필터만 정리한다. */
 private fun ShoppingListUiState.withList(list: ShoppingList): ShoppingListUiState {
     if (scope != list.scope) return copy(items = list.items, categories = list.categories, scope = list.scope, connection = list.connection,
-        scopeChanged = true, canFinish = list.canFinish, tripCount = list.tripCount, historyRevision = list.historyRevision, trips = emptyList(), historyNext = null,
+        scopeChanged = true, historyToDelete = null, canFinish = list.canFinish, tripCount = list.tripCount, historyRevision = list.historyRevision, trips = emptyList(), historyNext = null,
         historyError = null, historyLoading = false, categoriesInitialized = true, isLoading = false, loadError = null, operationError = null,
         quickNameInput = "", quickNameError = null, quickCategory = null, categoryFilter = ShoppingCategoryFilter.All,
         editor = null, categoryEditor = null, categoryToDelete = null, deleteCategoryRevision = null, deleteCategoryUsage = null, duplicateItemId = null)

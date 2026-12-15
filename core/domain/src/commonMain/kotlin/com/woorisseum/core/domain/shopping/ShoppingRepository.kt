@@ -20,6 +20,8 @@ data class ShoppingItemInput(val name: String, val quantity: String? = null, val
     val category: ShoppingCategory? = null)
 
 interface ShoppingRepository {
+    /** 삭제 직전 제목·영수증 버전을 확인하고, 같은 요청 재전송은 중복 삭제하지 않는다. */
+    suspend fun deleteTrip(scope: ShoppingScope, tripId: String, titleRevision: Long, receiptRevision: Long, requestId: String): AppResult<Unit>
     /** 확정한 영수증 스냅샷만 원자적으로 저장한다. 기존 기록의 보완은 영수증 버전을 비교한다. */
     suspend fun saveReceipt(scope: ShoppingScope, input: com.woorisseum.core.domain.shopping.receipt.SaveShoppingReceipt): AppResult<Unit>
     /** 최초 한 번만 기본 분류를 저장한다. 모두 삭제한 뒤에도 다시 생성하지 않는다. */

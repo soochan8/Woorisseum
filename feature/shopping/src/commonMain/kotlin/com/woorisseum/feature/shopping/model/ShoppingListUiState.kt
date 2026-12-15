@@ -27,6 +27,7 @@ data class ShoppingListUiState(
     val deleteCategoryUsage: Int? = null,
     val trips: List<ShoppingTrip> = emptyList(),
     val tripCount: Long = 0,
+    val historyToDelete: ShoppingTrip? = null,
     val historyRevision: Long = 0,
     val historyNext: com.woorisseum.core.domain.shopping.ShoppingHistoryCursor? = null,
     val historyLoading: Boolean = false,
@@ -80,6 +81,9 @@ enum class ShoppingStorageError { STORAGE, NOT_FOUND, CONFLICT, INVALID_INPUT, N
     PENDING_WRITE, SAVED_REFRESH_FAILED, DUPLICATE_NAME, INITIALIZATION, NOTHING_TO_FINISH }
 
 sealed interface ShoppingListUiIntent {
+    data class RequestDeleteHistory(val tripId: String) : ShoppingListUiIntent
+    data object CancelDeleteHistory : ShoppingListUiIntent
+    data object ConfirmDeleteHistory : ShoppingListUiIntent
     data class ScreenVisible(val lease: String, val showPresence: Boolean = true) : ShoppingListUiIntent
     data class ScreenHidden(val lease: String) : ShoppingListUiIntent
     data class HistoryEntered(val lease: String) : ShoppingListUiIntent

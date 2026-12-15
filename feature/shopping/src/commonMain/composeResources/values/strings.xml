@@ -144,4 +144,7 @@
     <string name="receipt_purchase_date">%1$d년 %2$d월 %3$d일</string>
     <string name="receipt_payment_total">결제금액</string>
     <string name="receipt_item_total_amount">물품 합계 %1$s원</string>
+    <string name="shopping_history_delete_title">장보기 기록 삭제</string>
+    <string name="shopping_history_delete_message">구매 내역과 영수증 내용을 삭제해요. 삭제한 기록은 복구할 수 없어요.</string>
+    <string name="shopping_history_delete_accessibility">%1$s 기록 삭제</string>
 </resources>

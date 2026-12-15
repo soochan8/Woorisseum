@@ -78,7 +78,9 @@ class ShoppingTripDetailViewModel(private val tripId: String, private val reposi
             if (version != generation || currentScope != scope) return@launch
             mutableState.update { state ->
                 when (result) {
-                    is AppResult.Failure -> state.copy(loading = false, error = result.error.toUi())
+                    is AppResult.Failure -> state.copy(loading = false, error = result.error.toUi(),
+                        trip = state.trip.takeUnless { result.error == com.woorisseum.core.domain.common.AppError.NotFound },
+                        editor = state.editor.takeUnless { result.error == com.woorisseum.core.domain.common.AppError.NotFound })
                     is AppResult.Success -> {
                         val trip = result.data
                         val editor = state.editor
