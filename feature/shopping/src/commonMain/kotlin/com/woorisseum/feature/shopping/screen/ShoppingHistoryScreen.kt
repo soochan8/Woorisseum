@@ -26,12 +26,12 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** 목록 진입의 ViewModel을 공유한다. 화면 이동 인자로 전체 목록이나 ViewModel을 전달하지 않는다. */
 @Composable
-fun ShoppingHistoryRoute(onBack: () -> Unit, viewModelStoreOwner: ViewModelStoreOwner, onOpenTrip: (String) -> Unit) {
+fun ShoppingHistoryRoute(onBack: () -> Unit, viewModelStoreOwner: ViewModelStoreOwner, onOpenTrip: (String) -> Unit, onOpenReceipt: () -> Unit) {
     val viewModel: ShoppingListViewModel = koinViewModel(viewModelStoreOwner = viewModelStoreOwner)
     InitializeShoppingCategories(viewModel::onIntent)
     ObserveShoppingLifecycle(viewModel, history = true)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ShoppingHistoryScreen(state.trips, onBack, onOpenTrip = onOpenTrip, isLoading = state.historyLoading || state.isLoading,
+    ShoppingHistoryScreen(state.trips, onBack, onOpenTrip = onOpenTrip, onOpenReceipt = onOpenReceipt, isLoading = state.historyLoading || state.isLoading,
         error = state.historyError ?: state.loadError, canLoadMore = state.historyNext != null, available = state.canFinish,
         onLoadMore = { viewModel.onIntent(ShoppingListUiIntent.LoadMoreHistory) },
         onRetry = { viewModel.onIntent(ShoppingListUiIntent.RetryHistory) },
@@ -42,12 +42,12 @@ fun ShoppingHistoryRoute(onBack: () -> Unit, viewModelStoreOwner: ViewModelStore
 @Composable
 fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifier: Modifier = Modifier,
     isLoading: Boolean = false, error: ShoppingStorageError? = null, canLoadMore: Boolean = false, available: Boolean = true,
-    onOpenTrip: (String) -> Unit = {}, onLoadMore: () -> Unit = {}, onRetry: () -> Unit = {}, onRefresh: () -> Unit = {}) {
+    onOpenReceipt: () -> Unit = {}, onOpenTrip: (String) -> Unit = {}, onLoadMore: () -> Unit = {}, onRetry: () -> Unit = {}, onRefresh: () -> Unit = {}) {
     Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = { WoorisseumTopAppBar(title = { Text(stringResource(Res.string.shopping_history_title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = { WoorisseumTextButton(onClick = onBack) { Text(stringResource(Res.string.shopping_back)) } },
-            actions = { WoorisseumTextButton(onClick = onRefresh, enabled = !isLoading && available) { Text(stringResource(Res.string.shopping_refresh_history)) } }) },
+            actions = { WoorisseumTextButton(onClick = onOpenReceipt) { Text(stringResource(Res.string.receipt_action)) }; WoorisseumTextButton(onClick = onRefresh, enabled = !isLoading && available) { Text(stringResource(Res.string.shopping_refresh_history)) } }) },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -62,16 +62,20 @@ fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifie
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(shoppingTripTitle(trip), style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(stringResource(Res.string.shopping_history_date, date.year, date.month.ordinal + 1, date.day,
-                                    date.hour.toString().padStart(2, '0'), date.minute.toString().padStart(2, '0')),
+                                Text(shoppingTripDate(trip),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(stringResource(Res.string.shopping_history_item_count, trip.items.size), style = MaterialTheme.typography.labelLarge)
+                            Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                trip.receipt?.let { receipt -> (receipt.total ?: receipt.itemTotal)?.let { amount ->
+                                    Text(stringResource(Res.string.receipt_money, com.woorisseum.feature.shopping.receipt.receiptAmountText(amount)), style = MaterialTheme.typography.titleSmall)
+                                } }
+                                Text(stringResource(Res.string.shopping_history_item_count, trip.recordedItems.size), style = MaterialTheme.typography.labelSmall)
+                            }
                             Icon(org.jetbrains.compose.resources.painterResource(Res.drawable.shopping_chevron_down), null,
                                 Modifier.padding(start = 12.dp).size(20.dp).then(Modifier.graphicsLayer { rotationZ = -90f }))
                         }
-                        Text(stringResource(Res.string.shopping_history_preview, trip.items.take(3).joinToString(" · ") { it.name },
-                            if (trip.items.size > 3) stringResource(Res.string.shopping_history_more_items, trip.items.size - 3) else ""),
+                        Text(stringResource(Res.string.shopping_history_preview, trip.recordedItems.take(3).joinToString(" · ") { it.name },
+                            if (trip.recordedItems.size > 3) stringResource(Res.string.shopping_history_more_items, trip.recordedItems.size - 3) else ""),
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HorizontalDivider(Modifier.padding(top = 8.dp))
@@ -96,5 +100,15 @@ fun ShoppingHistoryScreen(trips: List<ShoppingTrip>, onBack: () -> Unit, modifie
 @Composable
 internal fun shoppingTripTitle(trip: ShoppingTrip): String {
     val date = trip.completedAt.toLocalDateTime(TimeZone.currentSystemDefault())
-    return trip.title ?: stringResource(Res.string.shopping_history_default_title, date.month.ordinal + 1, date.day)
+    return trip.title ?: trip.receipt?.merchant ?: stringResource(Res.string.shopping_history_default_title,
+        trip.receipt?.purchasedOn?.month?.ordinal?.plus(1) ?: (date.month.ordinal + 1), trip.receipt?.purchasedOn?.day ?: date.day)
+}
+
+@Composable
+internal fun shoppingTripDate(trip: ShoppingTrip): String {
+    val date = trip.receipt?.purchasedOn
+    if (date != null) return stringResource(Res.string.receipt_purchase_date, date.year, date.month.ordinal + 1, date.day)
+    val time = trip.completedAt.toLocalDateTime(TimeZone.currentSystemDefault())
+    return stringResource(Res.string.shopping_history_date, time.year, time.month.ordinal + 1, time.day,
+        time.hour.toString().padStart(2, '0'), time.minute.toString().padStart(2, '0'))
 }

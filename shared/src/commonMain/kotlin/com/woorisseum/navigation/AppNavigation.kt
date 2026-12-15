@@ -28,6 +28,7 @@ import androidx.navigation.compose.*
 import androidx.navigation.toRoute
 import com.woorisseum.feature.budget.screen.MonthlyBudgetRoute
 import com.woorisseum.feature.shopping.screen.ShoppingCategoryRoute
+import com.woorisseum.feature.shopping.receipt.ShoppingReceiptRoute
 import com.woorisseum.feature.shopping.screen.ShoppingHistoryRoute
 import com.woorisseum.feature.shopping.screen.ShoppingTripDetailRoute
 import com.woorisseum.feature.shopping.screen.ShoppingListRoute
@@ -59,6 +60,7 @@ import kotlin.time.Clock
 @Serializable private data object TogetherDestination
 @Serializable private data object ManagementDestination
 @Serializable private data object ShoppingCategoryDestination
+@Serializable private data class ShoppingReceiptDestination(val tripId: String? = null)
 @Serializable private data class ShoppingTripDetailDestination(val tripId: String)
 @Serializable private data object ShoppingHistoryDestination
 @Serializable private data object ExpenseCaptureDestination
@@ -212,6 +214,7 @@ internal fun AppNavigation() {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides sessionEntry) {
                     ShoppingListRoute(modifier = screenModifier, showBackButton = false,
                         onBack = { navController.selectTab(AppTab.Expenses) },
+                        onOpenReceipt = { navController.navigate(ShoppingReceiptDestination()) { launchSingleTop = true } },
                         onOpenHistory = { navController.navigate(ShoppingHistoryDestination) { launchSingleTop = true } })
                 }
             }
@@ -242,13 +245,27 @@ internal fun AppNavigation() {
             val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
             ShoppingCategoryRoute(onBack = navigateBack, viewModelStoreOwner = sessionEntry)
         }
+        composable<ShoppingReceiptDestination> { entry ->
+            val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
+            ShoppingReceiptRoute(entry.toRoute<ShoppingReceiptDestination>().tripId, navigateBack,
+                onSaved = { id ->
+                    val previous = navController.previousBackStackEntry?.destination
+                    if (previous?.hasRoute<ShoppingTripDetailDestination>() == true) navController.popBackStack()
+                    else navController.navigate(ShoppingTripDetailDestination(id)) {
+                        popUpTo<ShoppingReceiptDestination> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }, viewModelStoreOwner = sessionEntry)
+        }
         composable<ShoppingTripDetailDestination> { entry ->
             val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
-            ShoppingTripDetailRoute(entry.toRoute<ShoppingTripDetailDestination>().tripId, navigateBack, sessionEntry)
+            ShoppingTripDetailRoute(entry.toRoute<ShoppingTripDetailDestination>().tripId, navigateBack, sessionEntry,
+                onOpenReceipt = { navController.navigate(ShoppingReceiptDestination(it)) { launchSingleTop = true } })
         }
         composable<ShoppingHistoryDestination> { entry ->
             val sessionEntry = remember(entry) { navController.getBackStackEntry<AppGraph>() }
             ShoppingHistoryRoute(onBack = navigateBack, viewModelStoreOwner = sessionEntry,
+                onOpenReceipt = { navController.navigate(ShoppingReceiptDestination()) { launchSingleTop = true } },
                 onOpenTrip = { navController.navigate(ShoppingTripDetailDestination(it)) { launchSingleTop = true } })
         }
         composable<ExpenseDetailDestination> { entry ->

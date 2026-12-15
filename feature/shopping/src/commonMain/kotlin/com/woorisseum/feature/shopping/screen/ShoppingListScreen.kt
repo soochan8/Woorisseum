@@ -52,6 +52,7 @@ fun ShoppingListScreen(
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     onOpenHistory: () -> Unit = {},
+    onOpenReceipt: () -> Unit = {},
 ) {
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -86,6 +87,7 @@ fun ShoppingListScreen(
         topBar = { WoorisseumTopAppBar(title = { Text(stringResource(Res.string.shopping_title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = { if (showBackButton) WoorisseumTextButton(onClick = onBack) { Text(stringResource(Res.string.shopping_back)) } },
             actions = {
+                WoorisseumTextButton(onClick = { hideKeyboard(); onOpenReceipt() }) { Text(stringResource(Res.string.receipt_action)) }
                 WoorisseumTextButton(onClick = { hideKeyboard(); onOpenHistory() }) {
                     Text(stringResource(Res.string.shopping_history_action))
                 }

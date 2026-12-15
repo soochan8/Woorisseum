@@ -26,7 +26,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 @Composable
-fun ShoppingTripDetailRoute(tripId: String, onBack: () -> Unit, viewModelStoreOwner: ViewModelStoreOwner) {
+fun ShoppingTripDetailRoute(tripId: String, onBack: () -> Unit, viewModelStoreOwner: ViewModelStoreOwner, onOpenReceipt: (String) -> Unit) {
     val list: ShoppingListViewModel = koinViewModel(viewModelStoreOwner = viewModelStoreOwner)
     val viewModel: ShoppingTripDetailViewModel = koinViewModel(parameters = { parametersOf(tripId) })
     InitializeShoppingCategories(list::onIntent)
@@ -37,7 +37,7 @@ fun ShoppingTripDetailRoute(tripId: String, onBack: () -> Unit, viewModelStoreOw
         viewModel.updateContext(source.scope, source.categoriesInitialized && !source.isLoading && source.loadError == null,
             source.historyRevision, source.loadError)
     }
-    ShoppingTripDetailScreen(state, onBack) { intent ->
+    ShoppingTripDetailScreen(state, onBack, onOpenReceipt = onOpenReceipt) { intent ->
         if (intent == ShoppingTripDetailUiIntent.Retry && source.loadError != null) list.onIntent(ShoppingListUiIntent.Retry)
         else viewModel.onIntent(intent)
     }
@@ -45,7 +45,7 @@ fun ShoppingTripDetailRoute(tripId: String, onBack: () -> Unit, viewModelStoreOw
 
 @Composable
 fun ShoppingTripDetailScreen(state: ShoppingTripDetailUiState, onBack: () -> Unit,
-    modifier: Modifier = Modifier, onIntent: (ShoppingTripDetailUiIntent) -> Unit) {
+    modifier: Modifier = Modifier, onOpenReceipt: (String) -> Unit = {}, onIntent: (ShoppingTripDetailUiIntent) -> Unit) {
     val trip = state.trip
     Scaffold(modifier = modifier, containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -63,17 +63,32 @@ fun ShoppingTripDetailScreen(state: ShoppingTripDetailUiState, onBack: () -> Uni
                     val date = trip.completedAt.toLocalDateTime(TimeZone.currentSystemDefault())
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(shoppingTripTitle(trip), style = MaterialTheme.typography.headlineSmall)
-                        Text(stringResource(Res.string.shopping_history_date, date.year, date.month.ordinal + 1, date.day,
-                            date.hour.toString().padStart(2, '0'), date.minute.toString().padStart(2, '0')),
+                        Text(shoppingTripDate(trip),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(stringResource(Res.string.shopping_history_item_count, trip.items.size), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.shopping_history_item_count, trip.recordedItems.size), style = MaterialTheme.typography.labelLarge)
+                        trip.receipt?.let { receipt ->
+                            (receipt.total ?: receipt.itemTotal)?.let { amount ->
+                                Text(stringResource(if (receipt.total != null) Res.string.receipt_payment_total else Res.string.receipt_item_total),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(Res.string.receipt_money, com.woorisseum.feature.shopping.receipt.receiptAmountText(amount)),
+                                    style = MaterialTheme.typography.headlineSmall)
+                            }
+                            val sum = receipt.itemTotal
+                            if (sum != null && receipt.total != null && sum != receipt.total) {
+                                Text(stringResource(Res.string.receipt_item_total_amount, com.woorisseum.feature.shopping.receipt.receiptAmountText(sum)),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        WoorisseumTextButton(onClick = { onOpenReceipt(trip.id) }, enabled = state.ready && !state.loading && state.error == null) {
+                            Text(stringResource(if (trip.receipt == null) Res.string.receipt_attach else Res.string.receipt_edit))
+                        }
                     }
                 }
-                trip.items.groupBy { it.category }.entries.sortedBy { if (it.key == null) 1 else 0 }.forEach { (category, entries) ->
+                trip.recordedItems.groupBy { it.category }.entries.sortedBy { if (it.key == null) 1 else 0 }.forEach { (category, entries) ->
                     item(key = "category:${category?.id}") {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HorizontalDivider()
-                            Text(category?.let { trip.categoryNames[it] } ?: shoppingCategoryLabel(null),
+                            Text(category?.let { trip.recordedCategoryNames[it] } ?: shoppingCategoryLabel(null),
                                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -81,6 +96,10 @@ fun ShoppingTripDetailScreen(state: ShoppingTripDetailUiState, onBack: () -> Uni
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                 Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                trip.receipt?.items?.firstOrNull { it.id == item.id }?.let { receiptItem ->
+                                    Text(receiptItem.amount?.let { stringResource(Res.string.receipt_money,
+                                        com.woorisseum.feature.shopping.receipt.receiptAmountText(it)) } ?: "—", style = MaterialTheme.typography.bodyLarge)
+                                }
                                 item.quantity?.let { Text(it, Modifier.widthIn(max = 120.dp), style = MaterialTheme.typography.bodyMedium) }
                             }
                             item.memo?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

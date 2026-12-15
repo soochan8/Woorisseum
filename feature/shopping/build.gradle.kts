@@ -18,6 +18,7 @@ kotlin {
             implementation(project(":core:designsystem"))
 
             implementation(libs.compose.runtime)
+            implementation(libs.androidx.navigationevent.compose)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)
             implementation(libs.compose.material3)

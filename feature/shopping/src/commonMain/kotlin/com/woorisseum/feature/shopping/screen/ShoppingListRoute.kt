@@ -14,6 +14,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ShoppingListRoute(
     onBack: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenReceipt: () -> Unit = {},
     modifier: Modifier = Modifier,
     showBackButton: Boolean = true,
     viewModel: ShoppingListViewModel = koinViewModel(),
@@ -21,7 +22,7 @@ fun ShoppingListRoute(
     InitializeShoppingCategories(viewModel::onIntent)
     ObserveShoppingLifecycle(viewModel)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    ShoppingListScreen(state, viewModel::onIntent, onBack, modifier, onOpenHistory = onOpenHistory, showBackButton = showBackButton)
+    ShoppingListScreen(state, viewModel::onIntent, onBack, modifier, onOpenHistory = onOpenHistory, onOpenReceipt = onOpenReceipt, showBackButton = showBackButton)
     if (state.finishItemIds != null) {
         ShoppingFinishDialog(state.itemsToFinish.size, state.items.size - state.itemsToFinish.size,
             onCancel = { viewModel.onIntent(ShoppingListUiIntent.CancelFinish) },
