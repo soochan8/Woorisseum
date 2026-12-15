@@ -1,5 +1,7 @@
-package com.woorisseum.feature.transaction.card.material
+package com.woorisseum.core.designsystem.media
 
+import androidx.compose.ui.graphics.asAndroidBitmap
+import java.io.ByteArrayOutputStream
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.Bitmap
@@ -12,27 +14,26 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.woorisseum.core.domain.transaction.card.material.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
 @Composable
-internal actual fun rememberCardPhotoPicker(onPicked: (List<CardPhotoSource>) -> Unit, onFailure: () -> Unit): (Int) -> Unit {
+actual fun rememberPhotoPicker(onPicked: (List<PhotoSource>) -> Unit, onFailure: () -> Unit, maxImages: Int): (Int) -> Unit {
     val context = LocalContext.current.applicationContext
     val picked by rememberUpdatedState(onPicked)
     val failure by rememberUpdatedState(onFailure)
     val onUris: (List<android.net.Uri>) -> Unit = { uris ->
-        picked(uris.distinct().map { uri -> object : CardPhotoSource {
-            override suspend fun read(): CardPhotoInput = withContext(Dispatchers.IO) {
+        picked(uris.distinct().map { uri -> object : PhotoSource {
+            override suspend fun read(): PickedPhoto = withContext(Dispatchers.IO) {
                 try {
                     val resolver = context.contentResolver
                     var name = ""
                     resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) {
                             name = cursor.getString(0).orEmpty()
-                            if (!cursor.isNull(1) && cursor.getLong(1) > CardMaterialLimits.PHOTO_BYTES) throw PhotoReadException(PhotoReadFailure.TooLarge)
+                            if (!cursor.isNull(1) && cursor.getLong(1) > PhotoPickerLimits.PHOTO_BYTES) throw PhotoReadException(PhotoReadFailure.TooLarge)
                         }
                     }
                     val bytes = resolver.openInputStream(uri)?.use { input ->
@@ -40,20 +41,20 @@ internal actual fun rememberCardPhotoPicker(onPicked: (List<CardPhotoSource>) ->
                         val out = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         while (true) {
-                            val count = input.read(buffer, 0, minOf(buffer.size.toLong(), CardMaterialLimits.PHOTO_BYTES + 1 - out.size()).toInt())
+                            val count = input.read(buffer, 0, minOf(buffer.size.toLong(), PhotoPickerLimits.PHOTO_BYTES + 1 - out.size()).toInt())
                             if (count < 0) break
                             out.write(buffer, 0, count)
-                            if (out.size().toLong() > CardMaterialLimits.PHOTO_BYTES) throw PhotoReadException(PhotoReadFailure.TooLarge)
+                            if (out.size().toLong() > PhotoPickerLimits.PHOTO_BYTES) throw PhotoReadException(PhotoReadFailure.TooLarge)
                         }
                         out.toByteArray()
                     } ?: throw PhotoReadException(PhotoReadFailure.Unavailable)
-                    CardPhotoInput(bytes, name, materialMimeType(bytes) ?: throw PhotoReadException(PhotoReadFailure.Unsupported))
+                    PickedPhoto(bytes, name, photoMimeType(bytes) ?: throw PhotoReadException(PhotoReadFailure.Unsupported))
                 } catch (_: IOException) { throw PhotoReadException(PhotoReadFailure.Unavailable) }
                 catch (_: SecurityException) { throw PhotoReadException(PhotoReadFailure.Unavailable) }
             }
         } })
     }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(CardMaterialLimits.PHOTO_COUNT)) { onUris(it) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(maxImages)) { onUris(it) }
     val singleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { onUris(listOfNotNull(it)) }
     return remember(launcher, singleLauncher) { { remaining ->
         if (remaining <= 0) failure()
@@ -65,7 +66,7 @@ internal actual fun rememberCardPhotoPicker(onPicked: (List<CardPhotoSource>) ->
     } }
 }
 
-internal actual fun decodeMaterialImage(bytes: ByteArray, maxDimension: Int): ImageBitmap? {
+actual fun decodePhotoImage(bytes: ByteArray, maxDimension: Int): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
@@ -88,4 +89,11 @@ internal actual fun decodeMaterialImage(bytes: ByteArray, maxDimension: Int): Im
     val oriented = if (matrix.isIdentity) bitmap else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     if (oriented !== bitmap) bitmap.recycle()
     return oriented.asImageBitmap()
+}
+
+actual fun prepareOcrImage(bytes: ByteArray): ByteArray? {
+    val image = decodePhotoImage(bytes, 2400)?.asAndroidBitmap() ?: return null
+    return try { ByteArrayOutputStream().use { output ->
+        if (image.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, output)) output.toByteArray() else null
+    } } finally { image.recycle() }
 }
